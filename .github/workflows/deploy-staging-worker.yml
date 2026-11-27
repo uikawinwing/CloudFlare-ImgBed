@@ -72,8 +72,8 @@ jobs:
           done
           exit "$missing"
 
-      - name: Generate Worker routes
-        run: node deploy/worker/generate-routes.js
+      - name: Build Worker and video assets
+        run: npm run build:worker
 
       - name: Generate staging Wrangler configuration
         env:

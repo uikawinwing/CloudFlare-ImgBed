@@ -14,6 +14,8 @@ node_modules
 .agents/
 .codegraph/
 /frontend-dist/account/vendor/
+/build/charinfo-archive/
+# Leftovers in worktrees that ran the retired editor build before migration.
 /frontend-dist/charinfo/profile-core.js
 /frontend-dist/charinfo/CharInfo-Manager.LICENSE
 /frontend-dist/charinfo/json5.LICENSE

@@ -24,7 +24,7 @@ describe('repository deployment configuration', () => {
         assert.match(workflow, /name: Sync production Discord OAuth secret/);
         assert.match(workflow, /name: Smoke test production Worker/);
         assert.match(workflow, /name: Run automated tests\s+run: npm test/);
-        assert.ok(workflow.indexOf('name: Run automated tests') < workflow.indexOf('name: Generate worker routes'));
+        assert.ok(workflow.indexOf('run: npm test') < workflow.indexOf('run: npm run build:worker'));
     });
 
     it('keeps user-facing repository links on this repository', () => {

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import '../deploy/worker/build-charinfo-editor.js';
-let
+import {
     buildManagedEjsBlock,
     buildStatusGalleryImages,
     createEmptyProfile,
@@ -9,14 +8,8 @@ let
     normalizeProfile,
     upsertManagedEjsBlock,
     upsertManagedEjsBlockWithLegacyMigration,
-    validateProfile;
-
-before(async () => {
-    ({ buildManagedEjsBlock, buildStatusGalleryImages, createEmptyProfile,
-        inspectLegacyVisualProfile, inspectManagedBlock, normalizeProfile,
-        upsertManagedEjsBlock, upsertManagedEjsBlockWithLegacyMigration,
-        validateProfile } = await import('../frontend-dist/charinfo/profile-core.js'));
-});
+    validateProfile,
+} from '../frontend-src/charinfo/profile-core.js';
 
 function exampleProfile() {
     return {

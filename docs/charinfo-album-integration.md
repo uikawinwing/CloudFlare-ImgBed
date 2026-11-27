@@ -73,7 +73,7 @@
 | 仅为兼容保留 | `/api/user/charinfo/complete` 仍可原子维护 `other_data` 的 `charinfo.visual:{albumId}`（type 为 `charinfo_visual`）及图库关联；旧 `/api/user/albums/{id}/charinfo` GET／PUT／DELETE 继续维护历史展示配置。外部调用者未知，本次不删除接口或数据。`charInfoVisualConfig.js` 和 `charInfoVisualPack.js` 仍被公开 feed 使用，不能随编辑器退役删除。 |
 | 仍在使用 | 默认 `/api/public/charinfo/{id}` 继续返回 `char-info-visual-pack`；`?view=gallery` 保持现有 owner handle 的 `packId`、UUID 的 `profileId`、主图置前和隐藏设置。新引用统一使用独立 `/api/public/album-gallery/{id}`，不向 ST 覆盖文本或 metadata。 |
 | 仍在使用 | `/api/public/gallery/{ownerSlug}/{albumSlug}` 继续支持 CharInfo 与普通 `imgbed-gallery` 相册，输出形状不变。`albumGallery`、`charInfoStableUrl`、`charInfoVisualConfig`、`charInfoCompletion` 和 `gallerySharing` 测试继续覆盖协议、权限和历史配置。 |
-| 不再由生产构建执行 | `build:worker` 不再导入 `build-charinfo-editor.js`。旧源码、显式构建脚本及已生成的惰性模块保留供历史核心／原稿处理测试和可逆迁移使用；退役页不加载这些模块或 `editor.css`，也不提供编辑控件。仅保留模块文件不会重新开放编辑器。 |
+| 不再发布的编辑器资产 | `frontend-dist/charinfo/` 只发布退役页及其脚本、样式。历史核心与原稿测试直接读取 `frontend-src/charinfo/`；如需浏览器版核心，运行 `node deploy/worker/build-charinfo-editor.js`，在 `build/charinfo-archive/` 取用产物及许可证。测试和显式构建均不会恢复网页编辑器。 |
 | 浏览器草稿保留 | 原 IndexedDB `charinfo-creator-editor` 的 `workspace` store、`current` key 完整保留。退役页只读下载包含原稿、世界书、未完成角色内容及上传关联的完整 JSON 备份，不清空存储、不上传、不自动转换或导入 ST。草稿限定原浏览器与原域名，下载前不要清除站点数据。 |
 | 未知（需线上证据） | 外部保存的 Visual Pack／旧 Gallery URL 数量、配置 PUT／DELETE 的外部使用情况、线上 `other_data` 历史值分布。本次没有读取远端 D1 或访问日志，不据本地代码推断线上无人使用。 |
 

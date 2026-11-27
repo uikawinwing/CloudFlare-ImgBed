@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "mocha",
-    "build:worker": "node deploy/worker/generate-routes.js",
+    "build:worker": "node deploy/worker/build-video-compression.js && node deploy/worker/generate-routes.js",
     "start": "npm run build:worker && npx wrangler dev --config deploy/worker/wrangler.local.toml --ip 0.0.0.0 --port 8787 --persist-to ./data",
     "start:staging": "npm run build:worker && node deploy/worker/generate-staging-toml.js && npx wrangler dev --config deploy/worker/wrangler.staging.toml --ip 0.0.0.0 --port 8787 --persist-to ./data/staging",
     "deploy:worker": "npm run build:worker && node deploy/worker/generate-toml.js && npx wrangler deploy --config deploy/worker/wrangler.toml",

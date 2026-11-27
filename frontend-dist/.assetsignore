@@ -1,0 +1,6 @@
+*.gz
+*.map
+/charinfo/*
+!/charinfo/index.html
+!/charinfo/retired.css
+!/charinfo/retired.js

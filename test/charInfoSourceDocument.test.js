@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict';
-import '../deploy/worker/build-charinfo-editor.js';
+import * as core from '../frontend-src/charinfo/profile-core.js';
 import { inspectSource, mergeSource } from '../frontend-src/charinfo/source-document.js';
-
-let core;
-before(async () => { core = await import('../frontend-dist/charinfo/profile-core.js'); });
 
 function profile(name = '傲雪') {
     return { ...core.createEmptyProfile(name), gallery: [{ title: '主立绘', sources: ['https://img.example.test/snow.png'] }] };

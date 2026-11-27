@@ -22,10 +22,10 @@
 | `frontend-dist/account/` | 手工维护的文件／图库工作区、侧栏、原生设置页及旧管理工具桥接。`vendor/` 是生成依赖，不能手改。 |
 | `frontend-dist/discover/` | 公开图库发现页。 |
 | `frontend-dist/theme.css` | 共享明暗主题与主色；账户页通过 `account/unified.css` 使用同一组变量。 |
-| `frontend-dist/charinfo/index.html`、`retired.js`、`retired.css` | 手工维护的旧编辑器退役说明与只读浏览器草稿下载入口；不重新提供角色／世界书编辑。旧 `editor.css` 和编辑器模块仅为历史兼容保留，不由该页加载。 |
+| `frontend-dist/charinfo/` | 只发布 `index.html`、`retired.js`、`retired.css`：退役说明与只读草稿下载。旧编辑器源码和样式保存在 `frontend-src/charinfo/`。 |
 | `frontend-dist/charinfo-upload/` | ST 编辑器内上传的隐藏 iframe 与顶层明确授权页；只管理媒体授权，不提供角色编辑。协议见 `docs/charinfo-upload.md`。 |
 | `frontend-src/charinfo/` | 历史 CharInfo 核心、原稿及上传模块源码，为兼容与序列化测试保留；需要修改这些模块时再显式构建，不手改对应生成文件，保留上游许可证和来源说明。 |
-| `frontend-dist/js/`、`frontend-dist/css/` | 旧前端的哈希构建产物。可用于追踪旧行为，不直接修改压缩包来实现新功能。 |
+| `frontend-dist/js/`、`frontend-dist/css/` | 旧后台仍使用的哈希构建产物，不直接修改压缩包。调试用 source map 在 `frontend-src/legacy-sourcemaps/`；不发布 map 或上游预压缩副本。 |
 | `frontend-dist/legacy.html`、`frontend-dist/_redirects` | 旧登录和管理页面的承载与路由。不能只改新页面而忽略仍在使用的旧入口。 |
 | `deploy/worker/` | 路由与资源构建、环境配置生成和 Worker 部署配置。 |
 | `database/` | 数据库结构与迁移。日常部署不能顺手重跑一次性迁移。 |
@@ -106,8 +106,8 @@ npm start
 
 - `npm start` 使用 `deploy/worker/wrangler.local.toml`，默认端口 8787，数据保存在 `data/`，绑定使用本地模拟。
 - `npm run build:worker` 会生成 `deploy/worker/index.js` 并复制视频依赖，不再构建退役的 CharInfo 编辑器；它不是通用前端编译器。
-- 历史 CharInfo 模块可显式构建：`node deploy/worker/build-charinfo-editor.js`，不会恢复编辑器入口；视频依赖复制：`node deploy/worker/build-video-compression.js`。
-- `deploy/worker/index.js`、`frontend-dist/charinfo/profile-core.js` 及账户页 `vendor/` 依赖应由相应脚本生成。测试也可能触发部分构建，运行后检查差异，不盲目回退。
+- 历史 CharInfo 测试直接导入源码，不写静态目录。需要浏览器版核心时显式运行 `node deploy/worker/build-charinfo-editor.js`，产物和许可证位于不发布的 `build/charinfo-archive/`。
+- `npm run build:worker` 复制视频依赖并生成 `deploy/worker/index.js`。路由测试生成临时入口，不能覆盖该文件或向静态目录写入依赖。
 - 相关测试可用 `npx mocha test/accountUi.test.js --reporter dot` 等明确文件命令；新增测试要能捕捉实际行为，避免只复制实现。
 - 无完整运行环境时，可做本地静态预览或隔离接口测试，但必须说明模拟范围。静态服务器不能验证真实登录、权限、数据库保存或 Worker 路由。
 - UI 至少验证相关交互、错误／空状态、桌面和窄屏，以及涉及的明暗主题。共享导航需检查文件、图库、详情深链和管理工具返回路径。

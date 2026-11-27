@@ -9,15 +9,15 @@
  * - utils/ 目录跳过（工具模块，不是路由）
  * - 不含 onRequest 导出的文件跳过（工具模块）
  * 
- * 使用方式: node deploy/worker/generate-routes.js
+ * 使用方式: node deploy/worker/generate-routes.js [输出入口路径]
  */
 
 import { readdirSync, statSync, readFileSync, writeFileSync } from 'fs';
-import { join, relative, dirname, basename } from 'path';
+import { join, relative, dirname, basename, resolve } from 'path';
 import { fileURLToPath } from 'url';
-import './build-video-compression.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+const outputPath = resolve(process.argv[2] ?? join(__dirname, 'index.js'));
 const ROOT = join(__dirname, '../..');
 const FUNCTIONS_DIR = join(ROOT, 'functions');
 
@@ -96,10 +96,10 @@ function toUrlPath(filePath) {
 }
 
 /**
- * 获取文件相对于 deploy/worker/ 目录的导入路径
+ * 获取文件相对于生成入口的导入路径
  */
 function toImportPath(filePath) {
-    let rel = relative(__dirname, filePath).replace(/\\/g, '/');
+    let rel = relative(dirname(outputPath), filePath).replace(/\\/g, '/');
     if (!rel.startsWith('.')) rel = './' + rel;
     return rel;
 }
@@ -488,9 +488,8 @@ export default {
 `;
 
 // 写入文件
-const outputPath = join(__dirname, 'index.js');
 writeFileSync(outputPath, output, 'utf8');
 
-console.log(`Generated deploy/worker/index.js`);
+console.log(`Generated ${relative(ROOT, outputPath)}`);
 console.log(`  Middlewares: ${middlewares.length}`);
 console.log(`  Routes: ${routes.length} (${routes.filter(r => r.isCatchAll).length} catch-all)`);

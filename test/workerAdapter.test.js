@@ -1,7 +1,6 @@
 import assert from 'assert';
 import { execFileSync } from 'child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'fs';
-import { tmpdir } from 'os';
+import { mkdtempSync, rmSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 
@@ -13,19 +12,20 @@ describe('Worker route adapter', () => {
     before(async function () {
         this.timeout(30000);
         const repositoryRoot = dirname(dirname(fileURLToPath(import.meta.url)));
-        execFileSync(process.execPath, [join(repositoryRoot, 'deploy', 'worker', 'generate-routes.js')], { cwd: repositoryRoot, stdio: 'pipe' });
-        bundleDirectory = mkdtempSync(join(tmpdir(), 'imgbed-worker-test-'));
+        bundleDirectory = mkdtempSync(join(repositoryRoot, '.imgbed-worker-test-'));
+        const entry = join(bundleDirectory, 'index.js');
+        execFileSync(process.execPath, [join(repositoryRoot, 'deploy', 'worker', 'generate-routes.js'), entry], { cwd: repositoryRoot, stdio: 'pipe' });
         execFileSync(process.execPath, [
             join(repositoryRoot, 'node_modules', 'wrangler', 'bin', 'wrangler.js'),
             'deploy',
+            entry,
             '--dry-run',
             '--config',
             'deploy/worker/wrangler.toml',
             '--outdir',
-            bundleDirectory,
+            join(bundleDirectory, 'bundle'),
         ], { cwd: repositoryRoot, stdio: 'pipe' });
-        writeFileSync(join(bundleDirectory, 'package.json'), '{"type":"module"}\n');
-        ({ default: worker } = await import(pathToFileURL(join(bundleDirectory, 'index.js')).href));
+        ({ default: worker } = await import(pathToFileURL(join(bundleDirectory, 'bundle', 'index.js')).href));
     });
 
     after(() => {

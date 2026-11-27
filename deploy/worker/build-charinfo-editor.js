@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { buildSync } from 'esbuild';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
-const destination = join(root, 'frontend-dist/charinfo/profile-core.js');
+const destination = join(root, 'build/charinfo-archive/profile-core.js');
 
 mkdirSync(dirname(destination), { recursive: true });
 buildSync({
@@ -20,6 +20,3 @@ buildSync({
 });
 copyFileSync(join(root, 'frontend-src/charinfo/upstream/LICENSE'), join(dirname(destination), 'CharInfo-Manager.LICENSE'));
 copyFileSync(join(root, 'node_modules/json5/LICENSE.md'), join(dirname(destination), 'json5.LICENSE'));
-for (const module of ['source-document.js', 'hosted-workflow.js']) {
-    copyFileSync(join(root, 'frontend-src/charinfo', module), join(dirname(destination), module));
-}
