@@ -27,6 +27,45 @@ async function fixture(page, { role = 'owner', handleSettings } = {}) {
   });
 }
 
+test('legacy tools load only on selection and reuse their frames across history navigation', async () => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  try {
+    const page = await browser.newPage();
+    await fixture(page);
+    const loads = [];
+    page.on('request', request => {
+      const { pathname } = new URL(request.url());
+      if (request.isNavigationRequest() && ['/customerConfig', '/systemConfig'].includes(pathname)) loads.push(pathname);
+    });
+    await page.clock.install();
+    await page.goto(origin + '/account/?view=files');
+    const access = page.getByRole('link', { name: '上传访问' });
+    const status = page.getByRole('link', { name: '维护工具' });
+    const frames = page.locator('#legacyToolHost iframe');
+    await access.waitFor();
+    await page.clock.runFor(1000);
+    assert.equal(await frames.count(), 0, 'idle workspace should not create legacy frames');
+    await access.hover();
+    assert.equal(await frames.count(), 0, 'hover should not open a tool');
+    assert.deepEqual(loads, []);
+
+    await access.click();
+    await page.frameLocator('iframe[title="上传访问"]').locator('title').waitFor({ state: 'attached' });
+    assert.equal(await frames.count(), 1);
+    assert.deepEqual(loads, ['/customerConfig']);
+    await status.click();
+    await page.frameLocator('iframe[title="维护工具"]').locator('title').waitFor({ state: 'attached' });
+    await page.goBack();
+    await page.locator('iframe[title="上传访问"]').waitFor();
+    await page.goBack();
+    await page.locator('#mainContent').waitFor();
+    await page.goForward();
+    await page.locator('iframe[title="上传访问"]').waitFor();
+    assert.equal(await frames.count(), 2);
+    assert.deepEqual(loads, ['/customerConfig', '/systemConfig']);
+  } finally { await browser.close(); }
+});
+
 test('native settings share navigation order, warm reads, and saved website configuration', async () => {
   const browser = await chromium.launch({ channel: 'chrome' });
   try {

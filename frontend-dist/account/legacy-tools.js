@@ -10,15 +10,12 @@ const TOOL_ROUTES = {
   'system-status': { key: 'system-status', frameKey: 'system-status', path: '/systemConfig', hash: '#status', title: '维护工具' },
 };
 
-const TOOL_PREWARM_ORDER = ['access', 'system-status'];
 const main = document.querySelector('#mainContent');
 const appShell = document.querySelector('.app-shell');
 const frames = new Map();
 let host = null;
 let nativeHost = null;
 let activeTool = TOOL_ROUTES[new URL(location.href).searchParams.get('tool')] || null;
-let prewarmScheduled = false;
-let prewarmStarted = false;
 
 function toolFromHref(value) {
   let url;
@@ -76,7 +73,6 @@ function syncThemeIntoFrame(iframe) {
 }
 
 function ensureFrame(tool) {
-  if (tool.native) return null;
   if (frames.has(tool.frameKey)) return frames.get(tool.frameKey);
 
   const wrapper = document.createElement('div');
@@ -109,33 +105,6 @@ function ensureFrame(tool) {
   const entry = { wrapper, iframe };
   frames.set(tool.frameKey, entry);
   return entry;
-}
-
-function hasToolNavigation() {
-  return Boolean(document.querySelector('[data-shell-key="access"], [data-shell-key^="system-"]'));
-}
-
-function startToolPrewarm() {
-  if (prewarmStarted || !hasToolNavigation()) return;
-  prewarmStarted = true;
-
-  TOOL_PREWARM_ORDER.forEach((key, index) => {
-    window.setTimeout(() => {
-      const tool = TOOL_ROUTES[key];
-      if (tool) ensureFrame(tool);
-    }, index * 140);
-  });
-}
-
-function scheduleToolPrewarm() {
-  if (prewarmStarted || prewarmScheduled || !hasToolNavigation()) return;
-  prewarmScheduled = true;
-  const run = () => {
-    prewarmScheduled = false;
-    startToolPrewarm();
-  };
-  if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 450 });
-  else window.setTimeout(run, 300);
 }
 
 function setActiveNav(key) {
@@ -250,13 +219,6 @@ history.replaceState = (state, title, value) => {
   }
 };
 
-document.addEventListener('pointerover', event => {
-  const link = event.target.closest?.('a[href]');
-  if (!link) return;
-  const tool = toolFromHref(link.href);
-  if (tool) ensureFrame(tool);
-}, true);
-
 document.addEventListener('click', event => {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const link = event.target.closest('a[href]');
@@ -287,12 +249,10 @@ window.addEventListener('imgbed-theme-change', () => {
 });
 
 const shellObserver = new MutationObserver(() => {
-  scheduleToolPrewarm();
   if (!activeTool) return;
   if (main) main.hidden = true;
   applyToolChrome(activeTool);
 });
 shellObserver.observe(document.body, { childList: true, subtree: true });
 
-scheduleToolPrewarm();
 if (activeTool) requestAnimationFrame(() => showTool(activeTool, { historyMode: 'replace' }));
