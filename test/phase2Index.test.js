@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { readIndex } from '../functions/utils/indexManager.js';
+import { onRequest as managementList } from '../functions/api/manage/list.js';
 import { TestD1 } from './helpers/d1.js';
 
 function metadata(overrides = {}) {
@@ -156,6 +157,53 @@ describe('phase 2 D1 management index', () => {
                     comparable(await readIndex({ env: { img_url: createLegacyKv() }, waitUntil: () => {} }, options)));
             }
         } finally { d1.db.close(); }
+    });
+
+    it('combines search and metadata filters before counting folders or paginating tied timestamps', async () => {
+        const d1 = createD1();
+        try {
+            const insert = d1.db.prepare('INSERT INTO files(id, metadata, timestamp, file_name, directory) VALUES (?, ?, 7, ?, ?)');
+            for (const [id, tags] of [['scope/一.png', ['K']], ['scope/二.png', ['k']], ['scope/sub/三.png', ['K']], ['scope/四.png', ['k', 'skip']]]) {
+                insert.run(id, JSON.stringify(metadata({ FileName: '头像 İST', Directory: undefined, Tags: tags, Extra: id })), 'stale', 'stale/');
+            }
+            const ctx = { env: { img_d1: d1 } };
+            const filters = { directory: 'scope', search: '头像 i\u0307st', includeTags: ['K'], excludeTags: ['SKIP'],
+                channel: ['discord'], channelName: ['Discord:default'], listType: ['None'], label: ['normal'], accessStatus: ['normal'], fileType: ['image'] };
+            const page = await readIndex(ctx, { ...filters, count: 1, start: 1 });
+            assert.deepEqual(page.files.map(f => [f.id, f.metadata.Extra]), [['scope/一.png', 'scope/一.png']]);
+            assert.deepEqual([page.totalCount, page.directFileCount, page.directFolderCount, page.directories], [3, 2, 1, ['scope/sub']]);
+            assert.equal((await readIndex(ctx, { ...filters, countOnly: true })).totalCount, 3);
+            assert.equal((await readIndex(ctx, { ...filters, start: 99 })).returnedCount, 0);
+            const all = await readIndex(ctx, { ...filters, count: -1, includeSubdirFiles: true });
+            assert.deepEqual(all.files.map(f => f.metadata.Extra), ['scope/二.png', 'scope/一.png', 'scope/sub/三.png']);
+        } finally { d1.db.close(); }
+    });
+
+    it('decodes a literal percent in the management search exactly once', async () => {
+        const d1 = createD1();
+        try {
+            const insert = d1.db.prepare('INSERT INTO files(id, metadata) VALUES (?, ?)');
+            for (const id of ['100%_雪.png', 'space%20here.png', 'space here.png']) insert.run(id, JSON.stringify(metadata()));
+            for (const [search, expected] of [['%_', '100%_雪.png'], ['%20', 'space%20here.png']]) {
+                const url = new URL('https://example.test/api/manage/list');
+                url.searchParams.set('search', search);
+                const response = await managementList({ env: { img_d1: d1 }, request: new Request(url) });
+                assert.equal(response.status, 200);
+                assert.deepEqual((await response.json()).files.map(f => f.name), [expected]);
+            }
+        } finally { d1.db.close(); }
+    });
+
+    it('does not return a fake zero count or an unfiltered listing if D1 search fails', async () => {
+        for (const suffix of ['', '&sum=true&count=-1']) {
+            let attempts = 0;
+            const response = await managementList({
+                env: { img_d1: { prepare() { attempts++; throw new Error('search read unavailable'); } } },
+                request: new Request('https://example.test/api/manage/list?search=needle' + suffix),
+            });
+            assert.equal(response.status, 500);
+            assert.equal(attempts, 1);
+        }
     });
 
     it('uses the covering index in the actual query and retrieves page metadata by primary key', async () => {

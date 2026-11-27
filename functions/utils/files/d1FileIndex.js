@@ -107,6 +107,55 @@ async function all(d1, sql, params) {
     return d1.prepare(sql).bind(...params).all();
 }
 
+// Search historically uses the JSON metadata, including when denormalized
+// columns disagree. Only project the keys used by the JS filters.
+export async function readD1SearchCandidates(d1, options) {
+    const fields = ['Directory'];
+    const predicates = [];
+    const params = [];
+    if (options.search) {
+        fields.push('FileName');
+        // SQLite and JS lowercase printable ASCII and basic Han identically.
+        // Keep all other candidates for JS (K → k, İ → i̇). GLOB stops at NUL.
+        const possibleMatch = field => `(instr(lower(${field}), ?) > 0 OR ${field} GLOB '*[^ -~\u4e00-\u9fff]*' OR instr(${field}, char(0)) > 0)`;
+        predicates.push(`(${possibleMatch('id')} OR ${possibleMatch("json_extract(metadata, '$.FileName')")})`);
+        params.push(options.search.toLowerCase(), options.search.toLowerCase());
+    }
+    if (options.includeTags?.length || options.excludeTags?.length) fields.push('Tags');
+    if (options.includeTags?.length) predicates.push("json_array_length(metadata, '$.Tags') > 0");
+    if (options.channel?.length || options.channelName?.length) fields.push('Channel');
+    if (options.channelName?.length) fields.push('ChannelName');
+    if (options.listType?.length || options.accessStatus?.length) fields.push('ListType');
+    if (options.label?.length || options.accessStatus?.length) fields.push('Label');
+    if (options.fileType?.length) fields.push('FileType');
+    if (options.directory) {
+        const prefix = options.directory.endsWith('/') ? options.directory : options.directory + '/';
+        predicates.push(directoryPredicate(options.directory, prefix, params));
+    }
+    const keys = fields.map(key => `'${key}', json_extract(metadata, '$.${key}')`).join(', ');
+    // Unpaginated exports need the records themselves; avoid a lookup per batch.
+    const projection = options.count === -1 && !options.countOnly ? 'metadata' : `json_object(${keys})`;
+    // A substring scan must visit the table anyway. Walking the timestamp
+    // index first adds a table lookup per row, even for an empty result.
+    const { results } = await all(d1, `WITH candidates AS (
+        SELECT id, metadata, timestamp, NULLIF(json_extract(metadata, '$.Directory'), '') AS directory_value FROM files NOT INDEXED
+    ) SELECT id, ${projection} AS match_fields FROM candidates
+        ${predicates.length ? 'WHERE ' + predicates.join(' AND ') : ''}
+        ${options.countOnly ? '' : 'ORDER BY timestamp DESC, id DESC'}`, params);
+    return { files: results.map(row => ({ id: row.id, metadata: JSON.parse(row.match_fields) })), lastUpdated: Date.now(), success: true };
+}
+
+export async function loadD1SearchPage(d1, page) {
+    const files = [];
+    for (let i = 0; i < page.length; i += 100) {
+        const ids = page.slice(i, i + 100).map(file => file.id);
+        const { results } = await all(d1, `SELECT files.id, files.metadata
+            FROM json_each(?) AS page CROSS JOIN files WHERE files.id = page.value ORDER BY page.key`, [JSON.stringify(ids)]);
+        for (const row of results) files.push({ id: row.id, metadata: JSON.parse(row.metadata) });
+    }
+    return files;
+}
+
 /**
  * Aggregates counts and folders in one ordered pass. Only the requested page
  * joins back to files for metadata; compact intermediate rows are not materialized.

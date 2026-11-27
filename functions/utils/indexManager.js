@@ -38,7 +38,7 @@
  */
 
 import { getDatabase, checkDatabaseConfig } from './databaseAdapter.js';
-import { readD1FileIndex } from './files/d1FileIndex.js';
+import { loadD1SearchPage, readD1FileIndex, readD1SearchCandidates } from './files/d1FileIndex.js';
 
 const INDEX_KEY = 'manage@index';
 const INDEX_META_KEY = 'manage@index@meta'; // 索引元数据键
@@ -491,6 +491,7 @@ export async function mergeOperationsToIndex(context, options = {}) {
  * @param {boolean} options.includeSubdirFiles - 是否包含子目录下的文件
  */
 export async function readIndex(context, options = {}) {
+    const d1Search = context.env.img_d1 && (options.search || options.includeTags?.length || options.excludeTags?.length);
     try {
         const {
             search = '',
@@ -517,10 +518,8 @@ export async function readIndex(context, options = {}) {
         const fileTypeArr = Array.isArray(fileType) ? fileType : (fileType ? [fileType] : []);
         const channelNameArr = Array.isArray(channelName) ? channelName : (channelName ? [channelName] : []);
 
-        // Keep Unicode case-insensitive search/tag matching in the existing JS path.
-        // SQLite LOWER only folds ASCII, so SQL filtering would change these results.
         // Bulk operations already need every metadata row; avoid an extra statistics pass.
-        if (context.env.img_d1 && (countOnly || count !== -1) && !search && !includeTags.length && !excludeTags.length) {
+        if (context.env.img_d1 && (countOnly || count !== -1) && !d1Search) {
             return await readD1FileIndex(context.env.img_d1, {
                 directory,
                 start,
@@ -546,7 +545,7 @@ export async function readIndex(context, options = {}) {
         }
 
         // 获取当前索引
-        const index = await getIndex(context);
+        const index = d1Search ? await readD1SearchCandidates(context.env.img_d1, options) : await getIndex(context);
         if (!index.success) {
             throw new Error('Failed to get index');
         }
@@ -759,6 +758,7 @@ export async function readIndex(context, options = {}) {
         // 直接子文件夹数目
         const directFolderCount = directories.size;
 
+        if (d1Search && count !== -1) resultFiles = await loadD1SearchPage(context.env.img_d1, resultFiles);
         return {
             files: resultFiles,
             directories: Array.from(directories),
@@ -771,6 +771,8 @@ export async function readIndex(context, options = {}) {
         };
 
     } catch (error) {
+        // A failed D1 search is not an empty count or an unfiltered KV directory listing.
+        if (d1Search) throw error;
         console.error('Error reading index:', error);
         return {
             files: [],
