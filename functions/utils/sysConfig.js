@@ -133,14 +133,9 @@ export async function fetchPageConfig(env) {
 
 export async function fetchOthersConfig(env) {
     try {
-        const db = getDatabase(env);
-        const settings = await getOthersConfig(db, env);
-        return settings;
+        return await getOthersConfig(getDatabase(env), env);
     } catch (error) {
         console.error('Failed to fetch others config:', error);
-        // 返回默认配置
-        return {
-            telemetry: { enabled: false }
-        };
+        return {};
     }
 }

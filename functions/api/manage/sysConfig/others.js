@@ -37,6 +37,7 @@ export async function onRequest(context) {
             await deleteApiToken(db, oldSettings.webDAV.internalTokenId);
         }
         delete settings.webDAV;
+        delete settings.telemetry;
 
         // 写入数据库
         await db.put('manage@sysConfig@others', JSON.stringify(settings))
@@ -55,13 +56,6 @@ export async function getOthersConfig(db, env) {
     // 读取数据库中的设置
     const settingsStr = await db.get('manage@sysConfig@others')
     const settingsKV = settingsStr ? JSON.parse(settingsStr) : {}
-
-    // 远端遥测
-    const kvTelemetry = settingsKV.telemetry || {}
-    settings.telemetry = {
-        enabled: kvTelemetry.enabled ?? !(env.disable_telemetry === 'true'),
-        fixed: false,
-    }
 
     // 随机图API
     const kvRandomImageAPI = settingsKV.randomImageAPI || {}

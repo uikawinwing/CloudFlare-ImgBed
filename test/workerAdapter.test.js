@@ -49,6 +49,23 @@ describe('Worker route adapter', () => {
         assert.match(await response.text(), /ImgBed staging/);
     });
 
+    it('rejects an unsigned upload without contacting upstream, even with an old telemetry opt-in', async () => {
+        const env = {
+            DISCORD_CLIENT_ID: 'test-client', DISCORD_CLIENT_SECRET: 'test-secret',
+            img_url: { get: async key => key === 'manage@sysConfig@others' ? '{"telemetry":{"enabled":true}}' : null },
+        };
+        const originalFetch = globalThis.fetch;
+        let outbound = 0;
+        globalThis.fetch = async () => { outbound++; return Response.json({}); };
+        try {
+            const response = await worker.fetch(new Request('https://staging.example.test/upload', { method: 'POST' }), env, executionContext());
+            assert.strictEqual(response.status, 401);
+            assert.strictEqual(outbound, 0);
+        } finally {
+            globalThis.fetch = originalFetch;
+        }
+    });
+
     it('protects settings reads and writes through the actual management middleware', async () => {
         globalThis.caches = emptyCache();
         for (const role of ['owner', 'admin', 'manager', 'member', null]) {

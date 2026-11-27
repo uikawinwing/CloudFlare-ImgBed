@@ -151,16 +151,22 @@ describe('phase 2 settings contract', () => {
         } finally { d1.db.close(); }
     });
 
-    it('removes WebDAV from GET while revoking its old token on a same-origin save', async () => {
+    it('ignores retired telemetry and WebDAV settings while revoking the old WebDAV token', async () => {
         const kv = createKv({
-            'manage@sysConfig@others': JSON.stringify({ webDAV: { internalTokenId: 'dav-token' }, telemetry: { enabled: false } }),
+            'manage@sysConfig@others': JSON.stringify({ webDAV: { internalTokenId: 'dav-token' }, telemetry: { enabled: true } }),
             'manage@sysConfig@security': JSON.stringify({ apiTokens: { tokens: { 'dav-token': { token: 'retired' } } } }),
         });
         const get = await otherSettings({ env: { img_url: kv }, request: new Request('https://example.test/api/manage/sysConfig/others') });
-        assert.equal((await get.json()).webDAV, undefined);
-        const post = await otherSettings({ env: { img_url: kv }, request: request('/api/manage/sysConfig/others', { telemetry: { enabled: true }, randomImageAPI: {}, cloudflareApiToken: {}, publicBrowse: {} }) });
+        const visible = await get.json();
+        assert.equal(visible.webDAV, undefined);
+        assert.equal(visible.telemetry, undefined);
+        const post = await otherSettings({ env: { img_url: kv }, request: request('/api/manage/sysConfig/others', { telemetry: { enabled: true }, randomImageAPI: { enabled: true }, cloudflareApiToken: {}, publicBrowse: {} }) });
         assert.equal(post.status, 200);
-        assert.equal(JSON.parse(kv.values.get('manage@sysConfig@others')).webDAV, undefined);
+        const saved = JSON.parse(kv.values.get('manage@sysConfig@others'));
+        assert.deepEqual(await post.json(), saved);
+        assert.equal(saved.telemetry, undefined);
+        assert.equal(saved.webDAV, undefined);
+        assert.equal(saved.randomImageAPI.enabled, true);
         assert.deepEqual(JSON.parse(kv.values.get('manage@sysConfig@security')).apiTokens.tokens, {});
     });
 });
