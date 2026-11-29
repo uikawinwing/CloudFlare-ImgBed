@@ -189,14 +189,15 @@ function showTool(tool, { historyMode = 'push' } = {}) {
   else if (historyMode === 'replace') nativeReplace(history.state, '', url);
 }
 
-function hideTool(url = new URL(location.href)) {
+function hideTool(url, onDiscard) {
   const requestLeave = window.ImgBedStorageSettings?.requestLeave;
   if (activeTool?.native && requestLeave && !requestLeave(() => {
+    if (onDiscard) return onDiscard();
     nativeReplace(history.state, '', url);
     hideTool(url);
   })) {
-    nativeReplace(history.state, '', buildParentToolUrl(activeTool));
-    return;
+    if (!onDiscard) nativeReplace(history.state, '', buildParentToolUrl(activeTool));
+    return false;
   }
   activeTool = null;
   if (host) host.hidden = true;
@@ -204,6 +205,7 @@ function hideTool(url = new URL(location.href)) {
   if (main) main.hidden = false;
   window.dispatchEvent(new CustomEvent('imgbed:native-tool-hide'));
   restoreAccountChrome(url);
+  return true;
 }
 
 const nativeReplace = history.replaceState.bind(history);
@@ -233,7 +235,7 @@ document.addEventListener('click', event => {
 
   if (activeTool) {
     const target = accountTargetFromHref(link.href);
-    if (target) hideTool(target);
+    if (target && !hideTool(target, () => link.click())) event.preventDefault();
   }
 }, true);
 

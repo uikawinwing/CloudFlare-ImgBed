@@ -1323,7 +1323,10 @@ async function navigateWorkspace(target, { historyMode = 'push' } = {}) {
   let { view, section, albumId = null } = target;
   if (view === 'admin' && !['manager', 'admin', 'owner'].includes(state.user?.role)) view = 'files';
   if (view === 'admin' && section === 'users' && state.user?.role !== 'owner') section = 'content';
-  if (state.view === view && (view !== 'admin' || state.adminSection === section) && (view !== 'albums' || state.albumId === albumId)) return;
+  if (state.view === view && (view !== 'admin' || state.adminSection === section) && (view !== 'albums' || state.albumId === albumId)) {
+    if (historyMode === 'push' && !main.hidden && new URL(location.href).searchParams.has('tool')) history.pushState(null, '', buildWorkspaceUrl());
+    return;
+  }
 
   if (activeDialogClose?.() === false) {
     if (historyMode === 'none') history.pushState(null, '', buildWorkspaceUrl());

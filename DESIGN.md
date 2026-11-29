@@ -59,6 +59,8 @@ The CharInfo retirement notice uses flat sections and shared public buttons, wit
 
 Sensitive values are masked by default and use a local reveal control. Save uses server-confirmed feedback; unsaved settings use the existing app dialog treatment before navigation.
 
+The workspace wordmark links to All Files and follows the same in-app navigation as My Files. Public wordmarks use the configured brand link.
+
 The sidebar and settings tabs list the same native settings in the same order. Maintenance tools remain a separate sidebar destination. After an administrator opens settings, load sibling configuration in the background and reuse recent server responses while the settings area is open. Website settings and welcome wallpapers share a response. Loading and error states keep the tabs available. Load the management token list on entry to Security & Automation, since the endpoint also removes expired tokens.
 
 On narrow screens, ordinary action buttons keep their content width and wrap as a group instead of expanding to fill spare space. Keep the established touch height. Equal-width navigation segments and paired dialog confirmation actions retain their existing layout.
