@@ -45,6 +45,8 @@ The Charatopia brand uses the serif English vector wordmark at `frontend-dist/br
 
 The account sidebar owns navigation on large screens. Content uses the existing `.page-section` width and becomes a single column below 720px. Settings sections are grouped by external service or operational purpose, rather than by implementation details.
 
+Embedded Maintenance Tools center the toolbar and dashboard on a shared 1160px maximum width. Summary values sit next to their icons, distribution labels start next to their color markers, and counts align at the end of each row. The dashboard retains its single-column layout on narrow screens. `frontend-dist/account/legacy-embedded.css` owns this layout.
+
 The retired CharInfo route uses a single reading column, with a primary path to album management and a separate legacy-draft recovery section below a hairline divider. Keep it readable on phones and let the document scroll naturally.
 
 ## Shapes

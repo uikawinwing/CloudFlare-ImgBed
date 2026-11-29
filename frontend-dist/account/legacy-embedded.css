@@ -43,10 +43,63 @@ html.legacy-embedded body {
   left: 0 !important;
 }
 
-.legacy-embedded #app .main-container {
+.legacy-embedded #app .main-container:not(.status-panel) {
   width: 100% !important;
   max-width: none !important;
   margin-left: 0 !important;
+}
+
+.legacy-embedded #app .container:has(> .status-panel) {
+  --maintenance-width: 1160px;
+  --maintenance-gutter: clamp(16px, 3vw, 32px);
+}
+
+.legacy-embedded #app .container:has(> .status-panel) .admin-header-content,
+.legacy-embedded #app .status-panel.main-container {
+  box-sizing: border-box;
+  width: min(var(--maintenance-width), calc(100% - 2 * var(--maintenance-gutter)));
+}
+
+.legacy-embedded #app .status-panel.main-container {
+  min-height: 0;
+  margin: 20px auto 0;
+  padding: 0 0 32px;
+  text-align: start;
+}
+
+.legacy-embedded .status-panel :is(.overview-cards, .charts-section, .actions-section) {
+  margin-bottom: 20px;
+}
+
+.legacy-embedded .status-panel .overview-card {
+  gap: 14px;
+  padding: 18px;
+}
+
+.legacy-embedded .status-panel .card-icon {
+  flex: 0 0 44px;
+  height: 44px;
+  margin: 0;
+  background: var(--app-accent-soft);
+  color: var(--app-accent);
+  font-size: 18px;
+}
+
+.legacy-embedded .status-panel :is(.card-content, .legend-label) { min-width: 0; }
+.legacy-embedded .status-panel .card-value { line-height: 1.2; overflow-wrap: anywhere; }
+.legacy-embedded .status-panel .index-status .card-value { font-size: clamp(18px, 2vw, 24px); }
+.legacy-embedded .status-panel :is(.card-title, .card-subtitle, .center-label, .legend-percent) { color: var(--app-muted); }
+.legacy-embedded .status-panel .card-subtitle { font-size: 12px; opacity: 1; }
+.legacy-embedded .status-panel .pie-chart-container { gap: 16px; }
+.legacy-embedded .status-panel .pie-chart-wrapper { width: 148px; height: 148px; padding: 0; }
+.legacy-embedded .status-panel .chart-legend { min-width: min(100%, 170px); }
+.legacy-embedded .status-panel .legend-label { overflow-wrap: anywhere; }
+.legacy-embedded .status-panel .legend-value { min-width: 3ch; font-variant-numeric: tabular-nums; }
+.legacy-embedded .status-panel .legend-percent { min-width: 4ch; font-variant-numeric: tabular-nums; }
+.legacy-embedded .status-panel .action-buttons { justify-content: flex-start; }
+
+@media (min-width: 769px) {
+  .legacy-embedded .status-panel .overview-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 .legacy-embedded .el-overlay,
