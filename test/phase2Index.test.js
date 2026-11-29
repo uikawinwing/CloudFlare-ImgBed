@@ -194,6 +194,57 @@ describe('phase 2 D1 management index', () => {
         } finally { d1.db.close(); }
     });
 
+    it('bounds positive page sizes before reading D1 and keeps explicit exports and counts', async () => {
+        const d1 = createD1();
+        d1.exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<1001)
+            INSERT INTO files(id,metadata) SELECT printf('boundary-%04d.png',i),'{}' FROM n`);
+        const prepare = d1.prepare.bind(d1);
+        const reads = [];
+        d1.prepare = sql => { reads.push(sql); return prepare(sql); };
+        const list = query => managementList({ env: { img_d1: d1 }, request: new Request('https://example.test/api/manage/list?search=.png&recursive=true&' + query) });
+        try {
+            assert.equal((await list('count=5000')).status, 400);
+            assert.equal((await list('count=1001')).status, 400);
+            assert.equal(reads.length, 0);
+            const largestPage = await list('count=1000');
+            assert.equal(largestPage.status, 200);
+            const page = await largestPage.json();
+            assert.equal(page.files.length, 1000);
+            assert.equal(reads.filter(sql => sql.includes('json_each(?) AS page')).length, 10);
+            const bulk = await list('count=-1');
+            const exported = (await bulk.json()).files;
+            assert.ok(exported.length > 1000);
+            assert.deepEqual(exported.slice(0, 1000), page.files);
+            assert.equal((await (await list('count=-1&sum=true')).json()).sum, page.totalCount);
+        } finally { d1.db.close(); }
+    });
+
+    it('refuses stale pages when selected metadata, order, or existence changes during the search', async () => {
+        for (const change of [
+            "UPDATE files SET metadata=json_set(metadata, '$.FileName', 'changed') WHERE id='assets/photo.png'",
+            "UPDATE files SET metadata=json_set(metadata, '$.Tags', json('[]')) WHERE id='assets/photo.png'",
+            "UPDATE files SET metadata=json_set(metadata, '$.ListType', 'Block') WHERE id='assets/photo.png'",
+            "UPDATE files SET timestamp=999 WHERE id='assets/photo.png'",
+            "DELETE FROM files WHERE id='assets/photo.png'",
+        ]) {
+            const d1 = createD1();
+            const prepare = d1.prepare.bind(d1);
+            let mutated = false;
+            d1.prepare = sql => {
+                if (!mutated && sql.includes('json_each(?) AS page')) { mutated = true; d1.exec(change); }
+                return prepare(sql);
+            };
+            try {
+                const response = await managementList({ env: { img_d1: d1 },
+                    request: new Request('https://example.test/api/manage/list?search=photo&includeTags=Featured&accessStatus=normal&recursive=true'),
+                });
+                assert.ok(mutated);
+                assert.equal(response.status, 409, change);
+                assert.equal((await response.json()).files, undefined);
+            } finally { d1.db.close(); }
+        }
+    });
+
     it('does not return a fake zero count or an unfiltered listing if D1 search fails', async () => {
         for (const suffix of ['', '&sum=true&count=-1']) {
             let attempts = 0;

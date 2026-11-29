@@ -3,6 +3,7 @@ import {
     getIndexInfo, getIndexStorageStats
 } from '../../utils/indexManager.js';
 import { getDatabase } from '../../utils/databaseAdapter.js';
+import { SearchPageChangedError } from '../../utils/files/d1FileIndex.js';
 import { createMetadataViewContext, serializeFileRecordForManagement } from '../../utils/metadata/metadataView.js';
 
 // CORS 跨域响应头
@@ -110,6 +111,13 @@ export async function onRequest(context) {
             });
         }
 
+        // The explicit count=-1 export/count paths are not numbered pages.
+        if (count > 1000) {
+            return Response.json({ error: 'Page size exceeds 1000; use start and count to paginate.' }, {
+                status: 400, headers: corsHeaders,
+            });
+        }
+
         // 普通查询：只返回总数
         if (count === -1 && sum) {
             const result = await readIndex(context, {
@@ -191,6 +199,11 @@ export async function onRequest(context) {
         });
 
     } catch (error) {
+        if (error instanceof SearchPageChangedError) {
+            return Response.json({ error: 'Search results changed; refresh the page.' }, {
+                status: 409, headers: corsHeaders,
+            });
+        }
         console.error('Error in list-indexed API:', error);
         return new Response(JSON.stringify({
             error: 'Internal server error',

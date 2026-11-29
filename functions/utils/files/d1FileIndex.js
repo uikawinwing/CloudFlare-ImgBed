@@ -132,26 +132,39 @@ export async function readD1SearchCandidates(d1, options) {
         const prefix = options.directory.endsWith('/') ? options.directory : options.directory + '/';
         predicates.push(directoryPredicate(options.directory, prefix, params));
     }
-    const keys = fields.map(key => `'${key}', json_extract(metadata, '$.${key}')`).join(', ');
+    const keys = fields.map(key => `'${key}', metadata -> '$.${key}'`).join(', ');
+    const paged = !options.countOnly && options.count !== -1;
     // Unpaginated exports need the records themselves; avoid a lookup per batch.
     const projection = options.count === -1 && !options.countOnly ? 'metadata' : `json_object(${keys})`;
     // A substring scan must visit the table anyway. Walking the timestamp
     // index first adds a table lookup per row, even for an empty result.
     const { results } = await all(d1, `WITH candidates AS (
         SELECT id, metadata, timestamp, NULLIF(json_extract(metadata, '$.Directory'), '') AS directory_value FROM files NOT INDEXED
-    ) SELECT id, ${projection} AS match_fields FROM candidates
+    ) SELECT id, ${projection} AS match_fields${paged ? ', timestamp' : ''} FROM candidates
         ${predicates.length ? 'WHERE ' + predicates.join(' AND ') : ''}
         ${options.countOnly ? '' : 'ORDER BY timestamp DESC, id DESC'}`, params);
-    return { files: results.map(row => ({ id: row.id, metadata: JSON.parse(row.match_fields) })), lastUpdated: Date.now(), success: true };
+    const files = results.map(row => ({ id: row.id, metadata: JSON.parse(row.match_fields), ...(paged && { timestamp: row.timestamp }) }));
+    return { files, lastUpdated: Date.now(), success: true };
 }
+
+export class SearchPageChangedError extends Error {}
 
 export async function loadD1SearchPage(d1, page) {
     const files = [];
     for (let i = 0; i < page.length; i += 100) {
         const ids = page.slice(i, i + 100).map(file => file.id);
-        const { results } = await all(d1, `SELECT files.id, files.metadata
+        const { results } = await all(d1, `SELECT files.id, files.metadata, files.timestamp
             FROM json_each(?) AS page CROSS JOIN files WHERE files.id = page.value ORDER BY page.key`, [JSON.stringify(ids)]);
-        for (const row of results) files.push({ id: row.id, metadata: JSON.parse(row.metadata) });
+        if (results.length !== ids.length) throw new SearchPageChangedError();
+        for (const row of results) {
+            const expected = page[files.length];
+            const metadata = JSON.parse(row.metadata);
+            // Reject the whole page if a selected record moved or its search keys changed between reads.
+            if (row.id !== expected.id || row.timestamp !== expected.timestamp || Object.entries(expected.metadata).some(
+                ([key, value]) => JSON.stringify(metadata[key] ?? null) !== JSON.stringify(value)
+            )) throw new SearchPageChangedError();
+            files.push({ id: row.id, metadata });
+        }
     }
     return files;
 }
