@@ -21,7 +21,7 @@ const uploadStagingBucketName = requiredEnv('STAGING_CHARINFO_UPLOAD_STAGING_BUC
 const customDomain = normalizeCustomDomain(env.STAGING_WORKER_CUSTOM_DOMAIN);
 
 let toml = `name = "${workerName}"
-main = "index.js"
+main = "staging-entry.js"
 compatibility_date = "2026-08-25"
 compatibility_flags = ["global_fetch_strictly_public"]
 workers_dev = true
@@ -97,6 +97,15 @@ if (env.STAGING_DISCORD_CLIENT_ID?.trim()) {
 }
 if (env.STAGING_DISCORD_CALLBACK_URL?.trim()) {
     workerVars.DISCORD_CALLBACK_URL = env.STAGING_DISCORD_CALLBACK_URL.trim();
+}
+// Enable the test identity only via its dedicated staging variable.
+delete workerVars.STAGING_QA_KEY_SHA256;
+if (env.STAGING_QA_KEY_SHA256) {
+    if (!/^[0-9a-f]{64}$/.test(env.STAGING_QA_KEY_SHA256)) {
+        console.error('STAGING_QA_KEY_SHA256 must be a lowercase SHA-256 hex digest.');
+        process.exit(1);
+    }
+    workerVars.STAGING_QA_KEY_SHA256 = env.STAGING_QA_KEY_SHA256;
 }
 
 const workerVarEntries = Object.entries(workerVars);

@@ -81,6 +81,7 @@ export async function createDiscordSession(env, identity) {
 export async function getDiscordIdentity(env, request) {
     const result = await validateSession(env, request, 'user');
     if (!result.valid || !result.session.identity) return null;
+    if (result.qaMember) return result.qaMember;
     if (!env.img_d1?.prepare) return result.session.identity;
     const user = await env.img_d1.prepare('SELECT username, avatar, public_handle, role, status FROM users WHERE discord_id = ?').bind(result.session.identity.id).first();
     if (!user || (user.status === 'suspended' && result.session.identity.id !== DISCORD_OWNER_ID)) return null;

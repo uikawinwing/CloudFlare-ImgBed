@@ -1,4 +1,5 @@
 import { getDiscordIdentity } from './auth/discordIdentity.js';
+import { STAGING_QA_ID } from './auth/stagingQaPolicy.js';
 import { rejectCrossSiteMutation } from './auth/mutationSecurity.js';
 
 const CONNECTION = /^[a-f0-9]{48}$/;
@@ -160,6 +161,8 @@ export async function launchUploadAuthorization(context) {
 }
 
 async function activeUser(env, id) {
+    // A short QA login must not mint an independently renewable ST upload grant.
+    if (id === STAGING_QA_ID) throw uploadError('AUTH_REQUIRED', 401);
     const user = await env.img_d1.prepare('SELECT discord_id, username, role, status, public_handle FROM users WHERE discord_id = ?').bind(id).first();
     if (!user || user.status !== 'active') throw uploadError('AUTH_REQUIRED', 401);
     return { id: user.discord_id, username: user.username, role: user.role, publicHandle: user.public_handle };

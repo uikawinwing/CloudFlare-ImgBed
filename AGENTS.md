@@ -132,6 +132,8 @@ npm start
 
 Staging 地址：`https://imgbed-staging.uika.cc.cd/`。实际 Worker 名称、域名和资源绑定以工作流及仓库变量为准。
 
+验证普通会员时用项目的 staging QA 账号，不索取站主 Discord 登录。Windows 运行 `pwsh -File scripts/staging-qa-browser.ps1`；加 `-Headed` 打开独立的桌面 Chrome。权限、停用和凭据管理见 `docs/staging-qa.md`。该账号不能代测管理后台。
+
 ### 部署配置注意事项
 
 - 首选既有 GitHub Actions 流程，使用仓库的 staging Variables／Secrets；不要另建一套凭据或手工同步来源。

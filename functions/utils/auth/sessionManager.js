@@ -5,6 +5,7 @@
  */
 
 import { generateSessionToken } from './passwordHash.js';
+import { resolveQaSession, STAGING_QA_ID } from './stagingQaPolicy.js';
 import { getDatabase } from '../databaseAdapter.js';
 import { fetchSecurityConfig } from '../sysConfig.js';
 import { normalizeSessionMaxAgeDays, sessionMaxAgeDaysToTtl } from './sessionConfig.js';
@@ -83,6 +84,10 @@ export async function validateSession(env, request, authType) {
         if (Date.now() > session.expiresAt) {
             await db.delete(`${SESSION_PREFIX}${token}`);
             return { valid: false };
+        }
+        if (session.identity?.id === STAGING_QA_ID || session.identity?.provider === 'staging-qa') {
+            const qaMember = await resolveQaSession(env, request, session);
+            return qaMember ? { valid: true, session, qaMember } : { valid: false };
         }
         return { valid: true, session };
     } catch {
