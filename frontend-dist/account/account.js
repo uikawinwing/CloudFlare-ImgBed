@@ -346,7 +346,7 @@ function fileCard(file) {
   const mediaLabel = systemFileName(file);
   return `<article class="media-card${selected ? ' selected' : ''}" data-file-id="${escapeHtml(file.id)}">
     ${state.selectionMode ? `<input class="media-select" type="checkbox" aria-label="选择 ${escapeHtml(mediaLabel)}" ${selected ? 'checked' : ''}>` : ''}
-    <button class="media-frame" type="button" data-open-media ${isVideo ? 'data-video-frame' : ''} aria-label="${state.selectionMode ? '选择' : '打开'} ${escapeHtml(mediaLabel)}"${file.nsfw ? ` data-media-spoiler${spoilerAction}` : ''}>
+    <button class="media-frame" type="button" data-open-media ${state.selectionMode ? 'tabindex="-1"' : ''} ${isVideo ? 'data-video-frame' : ''} aria-label="${state.selectionMode ? '选择' : '打开'} ${escapeHtml(mediaLabel)}"${file.nsfw ? ` data-media-spoiler${spoilerAction}` : ''}>
       ${isVideo ? `<video src="${src}" muted loop playsinline disablepictureinpicture preload="metadata"></video><span class="media-type">${videoTypeLabel(file)}</span>` : `<img src="${escapeHtml(preview)}" alt="${escapeHtml(mediaLabel)}" loading="lazy" decoding="async">`}
       ${spoilerBadge(file.nsfw)}
     </button>
@@ -389,7 +389,7 @@ function renderFiles({ focusSearch = false } = {}) {
       <button class="button" type="button" data-integrated-upload-trigger>${icons.upload}上传文件</button>
       <button class="button${state.selectionMode ? ' active' : ''}" id="toggleSelectionMode" type="button">${state.selectionMode ? '完成选择' : '批量选择'}</button>
     </div>
-    ${state.selectionMode && state.selected.size ? `<div class="selection-bar">
+    ${state.selectionMode ? `<div class="selection-bar"${state.selected.size ? '' : ' hidden'}>
       <div class="selection-copy"><strong>已选择 ${state.selected.size} 项</strong><button class="button ghost" id="clearSelection" type="button">取消选择</button></div>
       <div class="selection-actions"><button class="button" id="addToAlbum" type="button">${icons.folder}加入图库</button><button class="button danger" id="deleteSelected" type="button">${icons.trash}永久删除</button></div>
     </div>` : ''}
@@ -783,20 +783,32 @@ function bindFileEvents() {
     state.selectionMode = !state.selectionMode;
     if (!state.selectionMode) state.selected.clear();
     renderFiles();
+    document.querySelector('#toggleSelectionMode').focus();
   });
-  document.querySelector('#clearSelection')?.addEventListener('click', () => { state.selected.clear(); renderFiles(); });
+  const selectionBar = main.querySelector('.selection-bar');
+  document.querySelector('#clearSelection')?.addEventListener('click', () => {
+    state.selected.clear();
+    main.querySelectorAll('.media-select:checked').forEach(box => {
+      box.checked = false;
+      box.closest('.media-card').classList.remove('selected');
+    });
+    selectionBar.hidden = true;
+    document.querySelector('#toggleSelectionMode').focus();
+  });
   document.querySelector('#addToAlbum')?.addEventListener('click', addSelectedToAlbum);
   document.querySelector('#deleteSelected')?.addEventListener('click', confirmDeleteSelected);
   document.querySelectorAll('.media-card').forEach(card => {
     const id = card.dataset.fileId;
-    card.querySelector('.media-select')?.addEventListener('change', event => {
-      if (event.target.checked) state.selected.add(id); else state.selected.delete(id);
-      renderFiles();
+    const checkbox = card.querySelector('.media-select');
+    checkbox?.addEventListener('change', () => {
+      if (checkbox.checked) state.selected.add(id); else state.selected.delete(id);
+      card.classList.toggle('selected', checkbox.checked);
+      selectionBar.hidden = !state.selected.size;
+      selectionBar.querySelector('strong').textContent = `已选择 ${state.selected.size} 项`;
     });
     card.querySelector('[data-open-media]')?.addEventListener('click', () => {
-      if (state.selectionMode) {
-        if (state.selected.has(id)) state.selected.delete(id); else state.selected.add(id);
-        renderFiles();
+      if (checkbox) {
+        checkbox.click();
         return;
       }
       openFileViewer(state.files.find(file => file.id === id));
