@@ -88,13 +88,19 @@ export async function createDiscordSession(env, identity) {
 }
 
 export async function getDiscordIdentity(env, request) {
+    return (await getDiscordSession(env, request))?.identity ?? null;
+}
+
+export async function getDiscordSession(env, request) {
     const result = await validateSession(env, request, 'user');
     if (!result.valid || !result.session.identity) return null;
-    if (result.qaMember) return result.qaMember;
-    if (!env.img_d1?.prepare) return result.session.identity;
+    const { expiresAt } = result.session;
+    if (result.qaMember) return { identity: result.qaMember, expiresAt };
+    if (!env.img_d1?.prepare) return { identity: result.session.identity, expiresAt };
     const user = await env.img_d1.prepare('SELECT username, avatar, public_handle, role, status FROM users WHERE discord_id = ?').bind(result.session.identity.id).first();
     if (!user || (user.status === 'suspended' && result.session.identity.id !== DISCORD_OWNER_ID)) return null;
-    return { id: result.session.identity.id, username: user.username, avatar: user.avatar, publicHandle: user.public_handle, role: result.session.identity.id === DISCORD_OWNER_ID ? 'owner' : user.role };
+    const identity = { id: result.session.identity.id, username: user.username, avatar: user.avatar, publicHandle: user.public_handle, role: result.session.identity.id === DISCORD_OWNER_ID ? 'owner' : user.role };
+    return { identity, expiresAt };
 }
 
 export async function assertUploadAllowed(env, identity, file) {

@@ -66,6 +66,28 @@ describe('Worker route adapter', () => {
         }
     });
 
+    it('routes website and ST editor uploads to their authenticated handlers rather than static assets', async () => {
+        globalThis.caches = emptyCache();
+        const origin = 'https://staging.example.test';
+        const env = {
+            img_url: { get: async () => null },
+            ASSETS: { fetch: async () => new Response('<html>Asset fallback</html>') },
+        };
+        for (const route of ['user/charinfo', 'charinfo-upload']) {
+            const st = route === 'charinfo-upload';
+            const fields = st ? { connectionId: 'a'.repeat(48), sessionId: 'unverified' } : {};
+            for (const file of [false, true]) {
+                const path = file ? 'file?request_id=op&upload_id=one' + (st ? '&connection_id=' + fields.connectionId : '') : 'gallery';
+                const response = await worker.fetch(new Request(`${origin}/api/${route}/${path}`, {
+                    method: 'POST', headers: { Origin: origin, 'Content-Type': file ? 'image/png' : 'application/json' },
+                    body: file ? 'image' : JSON.stringify({ action: 'commit', requestId: 'op', ...fields }),
+                }), env, executionContext());
+                assert.strictEqual(response.status, 401, route + '/' + path);
+                assert.strictEqual((await response.json()).code, 'AUTH_REQUIRED');
+            }
+        }
+    });
+
     it('protects settings reads and writes through the actual management middleware', async () => {
         globalThis.caches = emptyCache();
         for (const role of ['owner', 'admin', 'manager', 'member', null]) {

@@ -21,12 +21,15 @@ describe('upload HTTP routes with native Worker D1, R2 and streaming crypto', fu
                 import { onRequestPost as launch } from './functions/api/charinfo-upload/launch.js';
                 import { onRequestPost as gallery } from './functions/api/charinfo-upload/gallery.js';
                 import { onRequestPost as file } from './functions/api/charinfo-upload/file.js';
+                import { onRequestPost as websiteGallery } from './functions/api/user/charinfo/gallery.js';
+                import { onRequestPost as websiteFile } from './functions/api/user/charinfo/file.js';
                 import { onRequestGet as pack } from './functions/api/public/album-gallery/[albumId].js';
                 export default { async fetch(request,env,ctx) {
                     const path=new URL(request.url).pathname;
                     const context={request,env,waitUntil:ctx.waitUntil.bind(ctx)};
                     if(path.startsWith('/api/public/album-gallery/')) return pack({...context,params:{albumId:path.split('/').pop()}});
-                    const handler={pair,auth,launch,gallery,file}[path.split('/').pop()];
+                    const routes = path.startsWith('/api/user/charinfo/') ? {gallery:websiteGallery,file:websiteFile} : {pair,auth,launch,gallery,file};
+                    const handler=routes[path.split('/').pop()];
                     return request.method==='POST'&&handler?handler(context):new Response('Not found',{status:404});
                 } };`,
         } });
@@ -120,5 +123,44 @@ describe('upload HTTP routes with native Worker D1, R2 and streaming crypto', fu
         const response = await gallery('commit', 'native_save');
         assert.equal(response.status, 401);
         assert.equal((await response.json()).code, 'AUTH_REQUIRED');
+    });
+
+    it('allows same-site website uploads with the logged-in account only and no ST grants', async () => {
+        const kv = await runtime.getKVNamespace('img_url');
+        await db.prepare("INSERT INTO users(discord_id,username,role,status,created_at,updated_at) VALUES ('b','Second player','member','active',1,1)").run();
+        await kv.put('manage@session@second', JSON.stringify({ authType: 'user', expiresAt: Date.now() + 600000, identity: { id: 'b' } }));
+        const headers = { Origin: origin, Cookie: 'user_session=test-session', 'X-CharInfo-Account': 'a', 'Content-Type': 'application/json' };
+        const requestId = 'website_upload';
+        const send = (action, fields = {}, overrides = {}, path = '/api/user/charinfo/gallery') => runtime.dispatchFetch(origin + path,
+            { method: 'POST', headers: { ...headers, ...overrides }, body: JSON.stringify({ action, requestId, ...fields }) });
+        const upload = (overrides = {}) => runtime.dispatchFetch(origin + '/api/user/charinfo/file?request_id=website_upload&upload_id=one',
+            { method: 'POST', headers: { ...headers, 'Content-Type': 'image/png', ...overrides }, body: png });
+        const switched = { Cookie: 'user_session=second' };
+        const characterName = '网页角色';
+        const input = { albumId: null, characterName, files: [{ id: 'one', title: 'image', name: 'image.png', type: 'image/png', size: png.length }], order: [{ uploadId: 'one' }] };
+        const grants = async () => (await db.prepare("SELECT COUNT(*) AS count FROM other_data WHERE key LIKE 'charinfo-upload:%'").first()).count;
+        const before = await grants();
+        assert.equal((await send('prepare', input, { Cookie: '' })).status, 401);
+        assert.equal((await send('prepare', input, { Origin: parentOrigin })).status, 403);
+        assert.equal((await send('prepare', input, { 'X-CharInfo-Account': '' })).status, 409);
+        assert.equal((await send('prepare', { ...input, connectionId })).status, 400);
+        assert.equal((await send('prepare', input, {}, '/api/charinfo-upload/gallery')).status, 401);
+        assert.equal((await send('prepare', input)).status, 200);
+        assert.equal((await upload(switched)).status, 409);
+        assert.equal((await upload({ Origin: parentOrigin })).status, 403);
+        assert.equal((await upload()).status, 200);
+        assert.equal((await (await send('commit')).json()).pending, true);
+        assert.equal((await (await send('commit', {}, switched)).json()).code, 'ACCOUNT_CHANGED');
+        assert.equal((await send('commit', {}, { Cookie: '' })).status, 401);
+        await db.prepare("UPDATE users SET status='suspended' WHERE discord_id='a'").run();
+        assert.equal((await send('commit')).status, 401);
+        await db.prepare("UPDATE users SET status='active' WHERE discord_id='a'").run();
+        const result = await (await send('commit')).json();
+        assert.equal(result.characterName, characterName);
+        assert.equal(result.items.length, 1);
+        const read = { albumId: result.albumId, characterName };
+        assert.deepEqual((await (await send('read', read)).json()).items, result.items);
+        assert.equal((await (await send('read', read, { ...switched, 'X-CharInfo-Account': 'b' })).json()).code, 'GALLERY_UNAVAILABLE');
+        assert.equal(await grants(), before);
     });
 });

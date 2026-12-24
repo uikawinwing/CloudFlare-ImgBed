@@ -1,4 +1,4 @@
-import { getDiscordIdentity } from './auth/discordIdentity.js';
+import { getDiscordIdentity, getDiscordSession } from './auth/discordIdentity.js';
 import { STAGING_QA_ID } from './auth/stagingQaPolicy.js';
 import { rejectCrossSiteMutation } from './auth/mutationSecurity.js';
 
@@ -218,7 +218,30 @@ export async function authorizeUploadRequest(context, connectionId, sessionId) {
         _uploadAuthorization: { connectionId, sessionId, grantHash: pair.value.grantHash } };
 }
 
+// Only a server-validated first-party session may select the website guard.
+// This marker cannot be supplied via a JSON request or an ST upload message.
+const websiteSessionExpiry = Symbol('website session expiry');
+
+export async function authorizeWebsiteUpload({ env, request }) {
+    checkUploadOrigin(request);
+    const session = await getDiscordSession(env, request);
+    if (!session?.identity?.id || !Number.isFinite(session.expiresAt) || session.expiresAt <= Date.now()) {
+        throw uploadError('AUTH_REQUIRED', 401);
+    }
+    if (request.headers.get('X-CharInfo-Account') !== session.identity.id) throw uploadError('ACCOUNT_CHANGED', 409);
+    return { ...session.identity, [websiteSessionExpiry]: session.expiresAt };
+}
+
 export function uploadAuthorizationGuard(identity) {
+    if (identity?.[websiteSessionExpiry]) {
+        // The operation revalidates the cookie before each step. Also check the
+        // session deadline and account status inside the final D1 transaction.
+        return {
+            sql: `EXISTS (SELECT 1 FROM users WHERE discord_id = ? AND status = 'active'
+                AND ? > CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER))`,
+            bindings: [identity.id, identity[websiteSessionExpiry]],
+        };
+    }
     const auth = identity?._uploadAuthorization;
     if (!auth || typeof auth.connectionId !== 'string' || !CONNECTION.test(auth.connectionId)
         || typeof auth.sessionId !== 'string' || !ID.test(auth.sessionId)

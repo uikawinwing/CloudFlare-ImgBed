@@ -2,7 +2,11 @@
 
 本文面向 ImgBed／CharInfo Manager 接入开发者，对齐 CharInfo Manager 的 `docs/imgbed-upload-protocol.md`。本功能管理账号授权、媒体和图库，不接收角色正文、世界书、配色或 metadata。旧 `charinfo-imgbed-bridge` 选择图库窗口继续独立工作；新协议失败不会自动打开旧窗口。
 
-## 页面与消息
+## 网站直开
+
+顶层 `/editor/` 使用当前网站账号，通过 `/api/user/me` 识别登录状态，在 `/api/user/albums` 与图库详情中选择已有图片。新增链接只写入角色草稿。上传使用 `POST /api/user/charinfo/gallery` 和 `POST /api/user/charinfo/file`，操作清单、配额、暂存与读回校验沿用下述流程，省略 ST 连接和会话编号。服务端要求同源请求、有效的网站会话及与该账号匹配的 `X-CharInfo-Account`，这个头本身不能用于登录。切换账号后原请求不能继续提交。网站不签发或续期 ST 授权。
+
+## 酒馆页面与消息
 
 - 隐藏上传 iframe 挂在实际执行桥接代码的 TavernHelper 脚本窗口：`/charinfo-upload/?parent_origin=<origin>&connection_id=<48hex>`，sandbox 为 `allow-scripts allow-same-origin`。不能挂在 ST 顶层后从脚本窗口代发消息。
 - 编辑器先复用有效授权，无授权时自动准备 `/charinfo-upload/launcher?parent_origin=<origin>&connection_id=<same id>` 专用按钮。玩家点击唯一的“连接 ImgBed”，以同源表单 POST 打开顶层授权页；未登录自动前往 Discord，再返回明确同意。日常上传不打开完整图床后台。

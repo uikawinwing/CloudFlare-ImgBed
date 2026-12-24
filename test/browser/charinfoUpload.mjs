@@ -26,7 +26,17 @@ async function runtimeFixture() {
       import {onRequestPost as gallery} from './functions/api/charinfo-upload/gallery.js';
       import {onRequestPost as file} from './functions/api/charinfo-upload/file.js';
       import {onRequestGet as pack} from './functions/api/public/album-gallery/[albumId].js';
+      import {onRequestPost as websiteFile} from './functions/api/user/charinfo/file.js';
+      import {onRequestPost as websiteGallery} from './functions/api/user/charinfo/gallery.js';
+      import {onRequestGet as me} from './functions/api/user/me.js';
+      import {onRequest as albums} from './functions/api/user/albums/index.js';
+      import {onRequest as album} from './functions/api/user/albums/[id].js';
       export default {fetch(request,env,ctx){const url=new URL(request.url),context={request,env,waitUntil:ctx.waitUntil.bind(ctx)};
+        if(url.pathname==='/api/user/me')return me(context);
+        if(url.pathname==='/api/user/albums')return albums(context);
+        if(url.pathname.startsWith('/api/user/albums/'))return album({...context,params:{id:url.pathname.split('/').pop()}});
+        if(url.pathname==='/api/user/charinfo/file')return websiteFile(context);
+        if(url.pathname==='/api/user/charinfo/gallery')return websiteGallery(context);
         if(url.pathname.startsWith('/api/public/album-gallery/'))return pack({...context,params:{albumId:url.pathname.split('/').pop()}});
         const handler={pair,launch,auth,gallery,file}[url.pathname.split('/').pop()];
         return handler&&request.method==='POST'?handler(context):new Response('Not found',{status:404});}}`,
@@ -63,7 +73,7 @@ async function scriptFixture(origin, stOrigin) {
 
 function staticResponse(url) {
   let pathname = url.pathname;
-  if (pathname === '/charinfo-upload/') pathname += 'index.html';
+  if (pathname === '/charinfo-upload/' || pathname === '/editor/') pathname += 'index.html';
   else if (['/charinfo-upload/launcher', '/charinfo-upload/connect'].includes(pathname)) pathname += '.html';
   // Branding and theme startup are unrelated to authorization and make extra API calls.
   if (['/site.js', '/theme.js'].includes(pathname)) return { status: 200, headers: { 'Content-Type': 'text/javascript' }, body: 'export {}' };
@@ -81,6 +91,67 @@ async function dispatch(runtime, url, method, headers, body) {
   if (headers['sec-fetch-mode']) headers['MF-Sec-Fetch-Mode'] = headers['sec-fetch-mode'];
   return runtime.dispatchFetch(url, { method, headers, body: ['GET', 'HEAD'].includes(method) ? undefined : body, redirect: 'manual' });
 }
+
+test('website editor signs in without losing work, uploads and selects existing images without an ST grant', async () => {
+  const { runtime, db } = await runtimeFixture();
+  const browser = await chromium.launch({ channel: 'chrome', headless: true });
+  try {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const requests = [], errors = [];
+    await context.route('**/*', async route => {
+      const request = route.request(), url = new URL(request.url());
+      if (url.origin !== httpsOrigin) return route.abort();
+      requests.push(url.pathname);
+      if (url.pathname === '/api/auth/discord') {
+        assert.equal(url.searchParams.get('returnTo'), '/editor/?signed-in=1');
+        return route.fulfill({ contentType: 'text/html', headers: { 'Set-Cookie': 'user_session=browser-a; Path=/; HttpOnly; Secure' },
+          body: '<script>location.replace("/editor/?signed-in=1")</script>' });
+      }
+      if (/^\/(file|thumb)\//.test(url.pathname)) return route.fulfill({ contentType: 'image/png', body: png });
+      if (!url.pathname.startsWith('/api/')) return route.fulfill(staticResponse(url));
+      const result = await dispatch(runtime, url.href, request.method(), await request.allHeaders(), request.postDataBuffer());
+      return route.fulfill({ status: result.status, headers: Object.fromEntries(result.headers), body: Buffer.from(await result.arrayBuffer()) });
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(10000);
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(httpsOrigin + '/editor/');
+    await page.locator('#profile-fields input[required]').first().fill('晴天');
+    await page.locator('[data-panel=gallery]').click();
+    const choose = name => page.getByRole('button', { name, exact: true }).first().click();
+    await choose('本地上传');
+    const opened = context.waitForEvent('page');
+    await page.getByRole('link', { name: '用 Discord 登录' }).click();
+    const popup = await opened;
+    if (!popup.isClosed()) await popup.waitForEvent('close', { timeout: 10000 });
+    await page.bringToFront();
+    await page.locator('.upload-file-picker').waitFor().catch(async error => {
+      throw new Error(JSON.stringify({ errors, requests, account: await page.locator('.website-account').innerText() }) + error.message);
+    });
+    assert.equal(await page.locator('#profile-fields input[required]').first().inputValue(), '晴天');
+    await page.locator('.upload-file-picker input').setInputFiles({ name: 'sky.png', mimeType: 'image/png', buffer: png });
+    await choose('上传并保存图库');
+    await page.locator('.upload-saved').waitFor();
+    await page.setViewportSize({ width: 1440, height: 940 });
+    const other = await context.newPage();
+    other.setDefaultTimeout(9000);
+    await other.goto(httpsOrigin + '/editor/');
+    await other.locator('#profile-fields input[required]').first().fill('另一位');
+    await other.locator('[data-panel=gallery]').click();
+    await other.getByRole('button', { name: '我的图库', exact: true }).click();
+    await other.locator('.picker-tile').first().click();
+    await other.getByRole('button', { name: '添加 1 张' }).click();
+    const url = await other.locator('.gallery-card input[type=url]').first().inputValue();
+    assert.ok(url.startsWith(httpsOrigin + '/file/'));
+    await other.locator('.save-bar .primary-button').click();
+    await other.locator('.save-feedback .success').waitFor();
+    assert.equal(requests.filter(path => path === '/api/user/charinfo/file').length, 1);
+    assert.ok(!requests.some(path => path.startsWith('/charinfo-upload/') || path.startsWith('/api/charinfo-upload/')));
+    assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM files').first()).count, 1);
+    assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM albums').first()).count, 1);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); await runtime.dispose(); }
+});
 
 test('native Chrome form metadata + HttpOnly launch cookie authorize without opener under COOP (simulated account)', async () => {
   const { runtime } = await runtimeFixture();

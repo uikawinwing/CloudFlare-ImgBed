@@ -65,6 +65,23 @@ try {
     throw new Error('Administrator navigation unexpectedly visible to member.');
   }
   console.log('PASS: staging QA member signed in; files API and workspace available; management APIs denied.');
+  const editor = await context.newPage();
+  await editor.setViewportSize({ width: 390, height: 844 });
+  const bridgeRequests = [];
+  editor.on('request', request => {
+    if (/^\/(api\/)?charinfo-upload\//.test(new URL(request.url()).pathname)) bridgeRequests.push(request.method());
+  });
+  await editor.goto(origin + '/editor/', { waitUntil: 'domcontentloaded' });
+  await editor.locator('[data-panel=gallery]').click();
+  await editor.getByRole('button', { name: '本地上传', exact: true }).click();
+  await editor.locator('.upload-file-picker input:enabled').waitFor({ state: 'attached' });
+  const albumList = editor.waitForResponse(response => response.url() === origin + '/api/user/albums');
+  await editor.getByRole('button', { name: '我的图库', exact: true }).click();
+  if (!(await albumList).ok()) throw new Error('Editor gallery list was unavailable.');
+  await editor.locator('.account-picker[aria-busy="false"]').waitFor();
+  if (bridgeRequests.length || await editor.locator('.picker-error').count()) throw new Error('Standalone editor account check failed.');
+  await editor.close();
+  console.log('PASS: website editor offers file selection and account galleries without ST authorization.');
   if (mode === '--headed') {
     console.log('QA Chrome ready. Close the QA workspace tab/window to end this isolated session.');
     await new Promise(resolve => {
