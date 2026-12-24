@@ -92,6 +92,59 @@ async function dispatch(runtime, url, method, headers, body) {
   return runtime.dispatchFetch(url, { method, headers, body: ['GET', 'HEAD'].includes(method) ? undefined : body, redirect: 'manual' });
 }
 
+// Set CHARINFO_PICKER_VIDEO_DIR to a directory containing playable sample.webm and sample.mp4.
+test('website gallery previews and selects WebM and MP4 on mobile and desktop', { skip: !process.env.CHARINFO_PICKER_VIDEO_DIR }, async () => {
+  const browser = await chromium.launch({ channel: 'chrome', headless: true });
+  try {
+    for (const width of [390, 1440]) {
+      const page = await browser.newPage({ viewport: { width, height: 844 }, hasTouch: width === 390, isMobile: width === 390 });
+      page.setDefaultTimeout(8000);
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      const items = ['webm', 'mp4'].map(ext => ({ id: 'users/a/sample.' + ext, file_name: 'sample.' + ext,
+        file_type: 'video/' + ext, moderation_status: 'active' }));
+      await page.route('**/*', route => {
+        const url = new URL(route.request().url());
+        if (url.origin !== httpsOrigin) return route.abort();
+        const pathname = url.pathname;
+        if (pathname === '/api/user/me') return route.fulfill({ json: { authenticated: true, user: { id: 'a', username: 'QA' } } });
+        if (pathname === '/api/user/albums') return route.fulfill({ json: { albums: [{ id: 'album', name: '视频' }] } });
+        if (pathname === '/api/user/albums/album') return route.fulfill({ json: { album: { id: 'album', owner_id: 'a' }, items } });
+        const media = items.find(item => pathname === '/file/' + item.id);
+        if (media) return route.fulfill({ path: path.join(process.env.CHARINFO_PICKER_VIDEO_DIR, media.file_name), contentType: media.file_type });
+        return route.fulfill(staticResponse(url));
+      });
+      await page.goto(httpsOrigin + '/editor/');
+      await page.locator('#profile-fields input[required]').first().fill('视频测试');
+      await page.locator('[data-panel=gallery]').click();
+      const press = locator => width === 390 ? locator.tap() : locator.click();
+      const button = name => page.getByRole('button', { name, exact: true });
+      await press(button('我的图库'));
+      await page.locator('.picker-tile video').last().waitFor();
+      await page.waitForFunction(() => [...document.querySelectorAll('.picker-tile video')].every(video => video.videoWidth > 0));
+      for (const item of items) {
+        await press(button('预览视频：' + item.file_name));
+        await page.waitForFunction(() => {
+          const video = document.querySelector('.picker-player video');
+          return video?.videoWidth > 0 && video.currentTime > 0 && !video.paused;
+        });
+        assert.equal(await page.locator('.picker-tile[aria-pressed="true"]').count(), items.indexOf(item));
+        await press(button('选择此视频'));
+        assert.equal(await button(item.file_name).getAttribute('aria-pressed'), 'true');
+        assert.equal(await page.locator('.picker-player video').count(), 0);
+      }
+      await press(button('添加 2 项'));
+      await page.locator('.gallery-card video').first().waitFor();
+      assert.deepEqual(await page.locator('.gallery-card input[type=url]').evaluateAll(fields => fields.map(field => field.value)),
+        items.map(item => httpsOrigin + '/file/' + item.id));
+      await page.locator('.save-bar .primary-button').click();
+      await page.locator('.save-feedback .success').waitFor();
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  } finally { await browser.close(); }
+});
+
 test('website editor signs in without losing work, uploads and selects existing images without an ST grant', async () => {
   const { runtime, db } = await runtimeFixture();
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -140,7 +193,7 @@ test('website editor signs in without losing work, uploads and selects existing 
     await other.locator('[data-panel=gallery]').click();
     await other.getByRole('button', { name: '我的图库', exact: true }).click();
     await other.locator('.picker-tile').first().click();
-    await other.getByRole('button', { name: '添加 1 张' }).click();
+    await other.getByRole('button', { name: '添加 1 项' }).click();
     const url = await other.locator('.gallery-card input[type=url]').first().inputValue();
     assert.ok(url.startsWith(httpsOrigin + '/file/'));
     await other.locator('.save-bar .primary-button').click();
