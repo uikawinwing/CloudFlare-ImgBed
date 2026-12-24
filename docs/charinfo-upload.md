@@ -9,7 +9,7 @@
 - 信封为 `{protocol:'charinfo-imgbed-upload',version:1,connectionId,type,...}`。文件使用结构化克隆的原 `File`，不转 JSON／Base64。
 - 接受所有严格、规范的 HTTP／HTTPS 父源，包括 LAN、Tailscale 与回环地址。iframe 必须验证 `event.source === parent` 及真实 `event.origin` 与查询声明完全一致。所有发送使用精确 `targetOrigin`。
 - `bridge.ready` 只表示协议就绪，不表示登录或授权。只有 `auth.connected` 后才接受图库操作。
-- launcher 在严格父源 hello 后向可见父窗口发送 `launcher.ready` 公共信封。CharInfo 在该窗口监听并核对来源与精确 launcher 引用后才显示按钮；缺少确认时隐藏回退页并报错。OAuth 使用公开 `login_attempted=1` 回调标记避免无会话时自动跳转循环，有效授权仍在原有 24 小时绝对期限内复用。
+- launcher 在严格父源 hello 后向可见父窗口发送公共信封。带 `wait_for_click=1` 的请求先发送 `launcher.idle` 展示按钮，提交表单时才发送 `launcher.ready` 开始查询授权。旧调用方仍直接收到 `launcher.ready`。两种消息都须校验来源、窗口和连接编号。OAuth 使用公开 `login_attempted=1` 回调标记避免无会话时自动跳转循环。确认成功后自动关闭授权页，受浏览器限制时显示手动返回提示。有效授权仍在原有 24 小时绝对期限内复用。
 
 类型与字段沿用上传协议 v1：`bridge.hello/ready`；`auth.status/connect/resume/connected/required/failed/disconnect/cancelled`；`gallery.read/loaded/save/progress/saved/error`；`bridge.cancel`。`auth.cancelled` 仅带当前 `requestId`，表示服务端已撤销本次授权上下文，父端此后才移除 iframe。仅接收合法字段，响应逐字回显请求与会话编号。`auth.status` 可带公开 `sessionId`，不会据此授权。
 

@@ -2,6 +2,7 @@ import { PROTOCOL, INTERNAL_PROTOCOL, OPERATION_LIMIT, parseConnectionQuery, par
 
 export function mountLauncher({ window: frame = window, document: page = frame.document } = {}) {
   const session = parseConnectionQuery(frame.location.href);
+  const waitForClick = new URL(frame.location.href).searchParams.get('wait_for_click') === '1';
   const button = page.querySelector('#launchButton');
   const status = page.querySelector('#launchStatus');
   const form = page.querySelector('#launchConnection');
@@ -38,7 +39,7 @@ export function mountLauncher({ window: frame = window, document: page = frame.d
       const message = parseUploadMessage(event.data, session.connectionId, frame.File);
       if (message?.type !== 'bridge.hello') return;
       parentOrigin = event.origin;
-      frame.parent.postMessage({ protocol: PROTOCOL, version: 1, connectionId: session.connectionId, type: 'launcher.ready' }, parentOrigin);
+      frame.parent.postMessage({ protocol: PROTOCOL, version: 1, connectionId: session.connectionId, type: waitForClick ? 'launcher.idle' : 'launcher.ready' }, parentOrigin);
       discover(); return;
     }
     const data = event.data;
@@ -52,11 +53,12 @@ export function mountLauncher({ window: frame = window, document: page = frame.d
     for (const [name, value] of Object.entries({ connectionId: session.connectionId, proof: data.proof })) {
       const input = page.createElement('input'); input.type = 'hidden'; input.name = name; input.value = value; form.appendChild(input);
     }
-    button.disabled = false; status.textContent = '点击后，在新窗口登录并核对授权。';
+    button.disabled = false; status.textContent = '在新窗口确认权限，未登录时先用 Discord 登录。';
   }
   form.addEventListener('submit', event => {
     if (!matched || stopped) { event.preventDefault(); return; }
-    status.textContent = '请在授权窗口中确认；若窗口未打开，可再次点击。';
+    if (waitForClick) frame.parent.postMessage({ protocol: PROTOCOL, version: 1, connectionId: session.connectionId, type: 'launcher.ready' }, parentOrigin);
+    status.textContent = '确认后会自动返回。没看到新窗口？请允许弹窗后重试。';
   });
   if (!session || frame.parent === frame) { status.textContent = '请从 ST 编辑器重新连接。'; return dispose; }
   frame.addEventListener('message', receive); frame.addEventListener('pagehide', dispose);

@@ -135,7 +135,7 @@ test('native Chrome form metadata + HttpOnly launch cookie authorize without ope
     assert.equal(await popup.locator('#connectionOrigin').textContent(), stOrigin);
     assert.equal(await popup.locator('#connectionAccount').textContent(), 'Simulated Discord A');
     assert.equal(await popup.evaluate(() => document.cookie.includes('charinfo-upload')), false);
-    await popup.getByRole('button', { name: '允许连接' }).click();
+    await Promise.all([popup.waitForEvent('close'), popup.getByRole('button', { name: '允许连接' }).click()]);
     await scriptFrame.waitForFunction(() => window.upload.getState().status === 'connected');
     assert.equal(await scriptFrame.evaluate(() => window.upload.getState().accountName), 'Simulated Discord A');
     const pageCount = context.pages().length;
@@ -179,6 +179,15 @@ for (const stOrigin of ['http://localhost:8000', 'http://192.168.1.41:8000', 'ht
           headers['sec-fetch-site'] = 'same-origin'; headers['sec-fetch-mode'] = 'navigate'; headers['sec-fetch-dest'] = 'document';
         }
         const result = await dispatch(runtime, url.href, request.method(), headers, request.postDataBuffer());
+        // Chromium follows a fulfilled redirect outside Playwright routing. Keep
+        // the consent HTML in this fixture too, instead of hitting live staging.
+        if (url.pathname.endsWith('/launch') && result.status === 303) {
+          const target = new URL(result.headers.get('location'), httpsOrigin);
+          assert.equal(target.origin, httpsOrigin);
+          assert.equal(target.pathname, '/charinfo-upload/connect');
+          return route.fulfill({ status: 200, headers: { 'Content-Type': 'text/html', 'Set-Cookie': result.headers.get('set-cookie') },
+            body: `<script>location.replace(${JSON.stringify(target.href)})</script>` });
+        }
         await route.fulfill({ status: result.status, headers: Object.fromEntries(result.headers), body: Buffer.from(await result.arrayBuffer()) });
       });
       const page = await context.newPage(); await page.goto(stOrigin);
@@ -193,10 +202,12 @@ for (const stOrigin of ['http://localhost:8000', 'http://192.168.1.41:8000', 'ht
       await launchButton.press('Enter');
       const popup = await opened;
       await popup.getByRole('button', { name: '允许连接' }).waitFor();
-      await popup.waitForFunction(() => !document.querySelector('#approveConnection').disabled);
+      await popup.waitForFunction(() => !document.querySelector('#approveConnection').disabled).catch(async error => {
+        throw new Error(JSON.stringify({ errors, navigation, status: await popup.locator('#connectionStatus').textContent() }) + error.message);
+      });
       assert.equal(await popup.evaluate(() => window.opener), null);
       assert.equal(await scriptFrame.evaluate(() => window.upload.getState().status), 'connecting');
-      await popup.getByRole('button', { name: '允许连接' }).click();
+      await Promise.all([popup.waitForEvent('close'), popup.getByRole('button', { name: '允许连接' }).click()]);
       await scriptFrame.waitForFunction(() => window.upload.getState().status === 'connected');
       const result = await scriptFrame.evaluate(async bytes => {
         const file = new File([new Uint8Array(bytes)], 'portrait.png', { type: 'image/png' });

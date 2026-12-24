@@ -242,7 +242,7 @@ describe('ImgBed top-level upload consent pairing', () => {
       if (attempted) popup.location.search += '&login_attempted=1';
       const redirected = [];
       popup.location.replace = value => redirected.push(value);
-      const nodes = new Map(['connectionStatus', 'connectionOrigin', 'connectionAccount', 'connectionDetails', 'approveConnection', 'discordLogin', 'cancelConnection', 'authorizationExpiry'].map(id => [id, { hidden: true, disabled: true, textContent: '', addEventListener() {} }]));
+      const nodes = new Map(['connectionTitle', 'permissionSummary', 'connectionStatus', 'connectionOrigin', 'connectionAccount', 'connectionDetails', 'approveConnection', 'discordLogin', 'cancelConnection', 'authorizationExpiry'].map(id => [id, { hidden: true, disabled: true, textContent: '', addEventListener() {} }]));
       mountConnectPage({ window: popup, document: { querySelector: selector => nodes.get(selector.slice(1)) }, request: async () => Response.json({ code: 'SIGN_IN_REQUIRED' }, { status: 401 }) });
       await tick();
       assert.equal(redirected.length, attempted ? 0 : 1);
@@ -257,7 +257,7 @@ describe('ImgBed top-level upload consent pairing', () => {
 
   it('shows only the server-confirmed origin/account and waits for an explicit approval click', async () => {
     const { popup } = popupFixture(); const calls = [];
-    const nodes = new Map(['connectionStatus', 'connectionOrigin', 'connectionAccount', 'connectionDetails', 'approveConnection', 'discordLogin', 'cancelConnection', 'authorizationExpiry'].map(id => [id, { hidden: true, disabled: id === 'approveConnection', textContent: '', events: {}, addEventListener(type, callback) { this.events[type] = callback; }, setAttribute() {}, removeAttribute() {} }]));
+    const nodes = new Map(['connectionTitle', 'permissionSummary', 'connectionStatus', 'connectionOrigin', 'connectionAccount', 'connectionDetails', 'approveConnection', 'discordLogin', 'cancelConnection', 'authorizationExpiry'].map(id => [id, { hidden: true, disabled: id === 'approveConnection', textContent: '', events: {}, addEventListener(type, callback) { this.events[type] = callback; }, focus() {}, setAttribute() {}, removeAttribute() {} }]));
     const page = { querySelector: selector => nodes.get(selector.slice(1)) };
     mountConnectPage({ window: popup, document: page, request: async (url, options) => { const body = JSON.parse(options.body); calls.push({ body, headers: options.headers, credentials: options.credentials }); return Response.json(body.action === 'inspect' ? { parentOrigin, accountId: 'shown-account', accountName: '真实登录账号' } : { connected: true, grantExpiresAt: account.grantExpiresAt }); } });
     await tick();
@@ -265,6 +265,10 @@ describe('ImgBed top-level upload consent pairing', () => {
     assert.equal(nodes.get('connectionOrigin').textContent, parentOrigin); assert.equal(nodes.get('connectionAccount').textContent, '真实登录账号');
     assert.equal(nodes.get('approveConnection').disabled, false);
     await nodes.get('approveConnection').events.click();
+    assert.equal(popup.closed, true);
+    assert.equal(nodes.get('approveConnection').hidden, true);
+    assert.match(nodes.get('connectionTitle').textContent, /已连接/);
+    assert.match(nodes.get('cancelConnection').textContent, /返回编辑器/);
     assert.deepEqual(calls.map(call => call.body.action), ['inspect', 'approve']);
     assert.equal(calls[1].headers['X-CharInfo-Pair-Proof'], undefined);
     assert.equal(calls[1].body.accountId, 'shown-account');
