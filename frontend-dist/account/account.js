@@ -346,7 +346,7 @@ function fileCard(file) {
   const mediaLabel = systemFileName(file);
   return `<article class="media-card${selected ? ' selected' : ''}" data-file-id="${escapeHtml(file.id)}">
     ${state.selectionMode ? `<input class="media-select" type="checkbox" aria-label="选择 ${escapeHtml(mediaLabel)}" ${selected ? 'checked' : ''}>` : ''}
-    <button class="media-frame" type="button" data-open-media ${isVideo ? 'data-video-frame' : ''} aria-label="${state.selectionMode ? '选择' : '打开'} ${escapeHtml(mediaLabel)}"${file.nsfw ? ` data-media-spoiler${spoilerAction}` : ''}>
+    <button class="media-frame" type="button" data-open-media ${state.selectionMode ? 'tabindex="-1"' : ''} ${isVideo ? 'data-video-frame' : ''} aria-label="${state.selectionMode ? '选择' : '打开'} ${escapeHtml(mediaLabel)}"${file.nsfw ? ` data-media-spoiler${spoilerAction}` : ''}>
       ${isVideo ? `<video src="${src}" muted loop playsinline disablepictureinpicture preload="metadata"></video><span class="media-type">${videoTypeLabel(file)}</span>` : `<img src="${escapeHtml(preview)}" alt="${escapeHtml(mediaLabel)}" loading="lazy" decoding="async">`}
       ${spoilerBadge(file.nsfw)}
     </button>
@@ -389,7 +389,7 @@ function renderFiles({ focusSearch = false } = {}) {
       <button class="button" type="button" data-integrated-upload-trigger>${icons.upload}上传文件</button>
       <button class="button${state.selectionMode ? ' active' : ''}" id="toggleSelectionMode" type="button">${state.selectionMode ? '完成选择' : '批量选择'}</button>
     </div>
-    ${state.selectionMode && state.selected.size ? `<div class="selection-bar">
+    ${state.selectionMode ? `<div class="selection-bar"${state.selected.size ? '' : ' hidden'}>
       <div class="selection-copy"><strong>已选择 ${state.selected.size} 项</strong><button class="button ghost" id="clearSelection" type="button">取消选择</button></div>
       <div class="selection-actions"><button class="button" id="addToAlbum" type="button">${icons.folder}加入图库</button><button class="button danger" id="deleteSelected" type="button">${icons.trash}永久删除</button></div>
     </div>` : ''}
@@ -783,20 +783,32 @@ function bindFileEvents() {
     state.selectionMode = !state.selectionMode;
     if (!state.selectionMode) state.selected.clear();
     renderFiles();
+    document.querySelector('#toggleSelectionMode').focus();
   });
-  document.querySelector('#clearSelection')?.addEventListener('click', () => { state.selected.clear(); renderFiles(); });
+  const selectionBar = main.querySelector('.selection-bar');
+  document.querySelector('#clearSelection')?.addEventListener('click', () => {
+    state.selected.clear();
+    main.querySelectorAll('.media-select:checked').forEach(box => {
+      box.checked = false;
+      box.closest('.media-card').classList.remove('selected');
+    });
+    selectionBar.hidden = true;
+    document.querySelector('#toggleSelectionMode').focus();
+  });
   document.querySelector('#addToAlbum')?.addEventListener('click', addSelectedToAlbum);
   document.querySelector('#deleteSelected')?.addEventListener('click', confirmDeleteSelected);
   document.querySelectorAll('.media-card').forEach(card => {
     const id = card.dataset.fileId;
-    card.querySelector('.media-select')?.addEventListener('change', event => {
-      if (event.target.checked) state.selected.add(id); else state.selected.delete(id);
-      renderFiles();
+    const checkbox = card.querySelector('.media-select');
+    checkbox?.addEventListener('change', () => {
+      if (checkbox.checked) state.selected.add(id); else state.selected.delete(id);
+      card.classList.toggle('selected', checkbox.checked);
+      selectionBar.hidden = !state.selected.size;
+      selectionBar.querySelector('strong').textContent = `已选择 ${state.selected.size} 项`;
     });
     card.querySelector('[data-open-media]')?.addEventListener('click', () => {
-      if (state.selectionMode) {
-        if (state.selected.has(id)) state.selected.delete(id); else state.selected.add(id);
-        renderFiles();
+      if (checkbox) {
+        checkbox.click();
         return;
       }
       openFileViewer(state.files.find(file => file.id === id));
@@ -892,7 +904,7 @@ function albumDialog(album = null, { onCreated = null } = {}) {
       <div class="field"><label for="albumName">图库名称</label><input id="albumName" name="name" maxlength="80" value="${escapeHtml(album?.name || '')}" required></div>
       <div class="field"><label for="albumSlug">分享链接名称</label><input id="albumSlug" name="slug" maxlength="80" value="${escapeHtml(album?.slug || '')}" pattern="[a-z0-9][a-z0-9\\-]*"><small>用于分享链接，只能使用小写英文字母、数字和短横线；留空会根据图库名称生成。</small></div>
       <div class="field"><label for="albumDescription">说明</label><textarea id="albumDescription" name="description" maxlength="200">${escapeHtml(album?.description || '')}</textarea></div>
-      <div class="field"><label for="albumCharInfoCharacterName">关联角色全名（可选）</label><input id="albumCharInfoCharacterName" name="charInfoCharacterName" maxlength="80" value="${escapeHtml(album?.charInfoCharacterName || '')}"><small>连接 ST 远程图库时填写角色完整姓名，仅用于关联图库。角色资料请在 ST 的 CharInfo Manager 中编辑。</small></div>
+      <div class="field"><label for="albumCharInfoCharacterName">关联角色全名（可选）</label><input id="albumCharInfoCharacterName" name="charInfoCharacterName" maxlength="80" value="${escapeHtml(album?.charInfoCharacterName || '')}"><small>连接远程图库时，请填写与角色档案一致的全名。修改这里的姓名只会更新图库关联。</small></div>
       <p>设置公开名称后，图库会显示在发现页；每个图库只展示一张封面。</p>
       <small class="field-error" id="albumError"></small>
     </div>

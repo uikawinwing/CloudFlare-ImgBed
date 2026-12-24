@@ -2,6 +2,7 @@ import { applySiteBranding, getSiteConfig, setSitePageTitle } from '../site-conf
 import { settingsNavigation } from './settings-navigation.js';
 
 const icon = (name) => ({
+  editor: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 20a7 7 0 0 1 9-6.7M12 21l1-4 7-7 3 3-7 7-4 1Zm6-9 3 3"/></svg>',
   upload: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>',
   files: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5h6l2 2h10v9.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M3 9.5v-3a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2"/></svg>',
   gallery: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m6.5 16 4-4 3 3 2-2 2.5 3"/><circle cx="16.5" cy="8.5" r="1.5"/></svg>',
@@ -51,6 +52,7 @@ function buildNavigation(role) {
   const member = [
     { key: 'upload', label: '上传', href: '/studio', icon: 'upload' },
     { key: 'files', label: '我的文件', href: accountHref('files'), icon: 'files' },
+    { key: 'editor', label: '角色编辑器', href: '/editor/', icon: 'editor' },
   ];
   const staff = [
     { key: 'content', label: '内容管理', href: accountHref('admin', 'content'), icon: 'shield' },

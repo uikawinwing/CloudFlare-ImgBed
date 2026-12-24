@@ -22,7 +22,8 @@
 | `frontend-dist/account/` | 手工维护的文件／图库工作区、侧栏、原生设置页及旧管理工具桥接。`vendor/` 是生成依赖，不能手改。 |
 | `frontend-dist/discover/` | 公开图库发现页。 |
 | `frontend-dist/theme.css` | 共享明暗主题与主色；账户页通过 `account/unified.css` 使用同一组变量。 |
-| `frontend-dist/charinfo/` | 只发布 `index.html`、`retired.js`、`retired.css`：退役说明与只读草稿下载。旧编辑器源码和样式保存在 `frontend-src/charinfo/`。 |
+| `frontend-dist/editor/` | 独立网页和酒馆内嵌共用的角色档案编辑器。由 CharInfo Manager 的 `npm run build:editor` 生成，保留资源与许可证，不手改生成包。 |
+| `frontend-dist/charinfo/` | 新版入口与只读草稿下载。旧编辑器源码和样式保存在 `frontend-src/charinfo/`。 |
 | `frontend-dist/charinfo-upload/` | ST 编辑器内上传的隐藏 iframe 与顶层明确授权页；只管理媒体授权，不提供角色编辑。协议见 `docs/charinfo-upload.md`。 |
 | `frontend-src/charinfo/` | 历史 CharInfo 核心、原稿及上传模块源码，为兼容与序列化测试保留；需要修改这些模块时再显式构建，不手改对应生成文件，保留上游许可证和来源说明。 |
 | `frontend-dist/js/`、`frontend-dist/css/` | 旧后台仍使用的哈希构建产物，不直接修改压缩包。调试用 source map 在 `frontend-src/legacy-sourcemaps/`；不发布 map 或上游预压缩副本。 |
@@ -52,7 +53,7 @@
 - 欢迎页与工作区复用 `frontend-dist/wallpaper-player.js`，但各自配置独立。工作区的旧 `bkInterval` 单位仍是毫秒；工作区内部切换到管理视图时正确更换管理壁纸并清理旧实例。
 - 文件归属、可见性和管理权限由服务端判断，不能只隐藏前端按钮。删除图库或移出图库不能顺带删除原文件。
 - 新上传文件沿用 `users/{owner}/{UUID}.{ext}` 的唯一 ID，并以其末段作为保存的文件名；历史文件不批量改名。文件详情中的标签用于上传者整理与搜索，文件列表及图库详情共用编辑入口。标签写入通过 `PATCH /api/user/files` 核对归属并只增量更新标签；普通搜索包含标签，`#标签` 为精确筛选，不向公开接口添加标签输出。
-- 角色文本、档案、配色、语录、metadata、世界书／EJS 及聊天保存只在 ST 的 CharInfo Manager 编辑。ImgBed 仅管理文件和图库，保留 `charInfoCharacterName` 作为远程图库身份关联字段，不重新提供角色编辑器。`/charinfo/`、旧 worldbook 别名和 album 深链只能打开退役说明，旧 IndexedDB 草稿仅在显式点击后只读下载，不清空或自动上传。
+- 完整编辑器使用 `/editor/`，快速建立留在 ST。独立网页在浏览器本机保存档案并支持 JSON 导入导出，内嵌时只有酒馆端可以确认和写入世界书、聊天变量。图库保留 `charInfoCharacterName` 关联字段。`/charinfo/`、旧 worldbook 别名和 album 深链保留历史草稿恢复，旧 IndexedDB 草稿仅在显式点击后只读下载，不清空或自动上传。
 - `POST /api/user/charinfo/complete` 及旧图库 CharInfo 配置接口仅为历史兼容保留，不因网页退役删除。保持本人归属、原子保存及保留原文件等既有约束，不删除 `charinfo.visual:{albumId}` 数据或为本次退役执行迁移。
 - `/api/public/charinfo/{albumId}` 默认仍返回编辑器使用的视觉资料包；`?view=gallery` 返回 EJS 查看器要求的远程图库协议，使用稳定图库 ID，保留主图排序和隐藏设置。两个视图分别验证缓存；只在远程图库协议输出处过滤不支持的媒体后缀，不删除原图库文件。
 - 新的 NPC 远程引用使用 `/api/public/album-gallery/{albumId}`，返回 `char-info-gallery-pack` v1；`packId`、`profileId` 均为相册 UUID，按相册成员顺序输出并保留隐藏设置，不依赖公开用户名或 slug。该路由自行校验 ETag，不能交给通用页面缓存绕过校验；旧 CharInfo 视图与 slug 分享接口继续保留。接入与兼容边界见 `docs/charinfo-album-integration.md`。
@@ -67,6 +68,7 @@
 - `CHARINFO_UPLOAD_STAGING` 是独立的私有原始文件暂存绑定，不复用文件或缩略图桶，不开启公开域名／r2.dev。staging 发布要求 `STAGING_CHARINFO_UPLOAD_STAGING_BUCKET_NAME`；配置临时对象生命周期，不自动删除正式文件或恢复账本。新资源需明确授权后创建，不能将缺少绑定时的本地测试当作线上上传可用。
 - 管理接口权限沿用 `functions/api/manage/_middleware.js` 与共享认证逻辑；写接口同时遵循现有跨站请求校验。
 - Discord 登录需要运行时同时存在 `DISCORD_CLIENT_ID` 和 `DISCORD_CLIENT_SECRET`，并使用正确的 `DISCORD_CALLBACK_URL`。缺少前两者会返回 `Discord OAuth is not configured`。
+- Discord 首次注册在 `/terms/` 展示版本化条款，只有明确同意后才在同一个 D1 事务内创建账号并记录同意。待注册状态与各自的验证流程绑定，不能当作用户会话。已有账号按原流程登录。
 - Discord 已配置时，旧 `login`／`adminLogin` 不再签发会话，认证与 `sessionCheck` 都不得接受没有 Discord 身份的旧会话。API Token 仍按权限用于管理接口，不能替代新版上传所需的 Discord 身份；不要重新引入空账号密码直接获取管理员会话的行为。
 - 不输出、提交或写入页面任何密钥、会话 Cookie、令牌或数据库内容。排查配置时只检查名称、类型和是否存在。
 

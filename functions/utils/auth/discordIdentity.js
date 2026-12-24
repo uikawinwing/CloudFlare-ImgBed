@@ -20,7 +20,8 @@ export function getDiscordCallbackUrl(env) {
 export function getCookie(request, name) {
     const value = request.headers.get('Cookie') || '';
     const match = value.match(new RegExp('(?:^|;\\s*)' + name + '=([^;]+)'));
-    return match ? decodeURIComponent(match[1]) : null;
+    if (!match) return null;
+    try { return decodeURIComponent(match[1]); } catch { return null; }
 }
 
 export function buildCookie(name, value, maxAge, secure = true) {
@@ -34,7 +35,7 @@ export function makeOAuthState() {
 }
 
 export function sanitizeReturnTo(value, fallback = '/studio') {
-    if (typeof value !== 'string' || value.length > 500 || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return fallback;
+    if (typeof value !== 'string' || value.length > 500 || !value.startsWith('/') || value.startsWith('//') || /[\\\u0000-\u001f\u007f]/.test(value)) return fallback;
     return value;
 }
 
@@ -62,16 +63,24 @@ export function resolveAppRole(discordId, discordRoles, env) {
     return discordId === DISCORD_OWNER_ID ? 'owner' : 'member';
 }
 
-export async function upsertDiscordUser(env, user) {
+export function discordUserProfile(user) {
+    return {
+        id: user.id,
+        username: user.global_name || user.username,
+        avatar: user.avatar ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png` : null,
+    };
+}
+
+export async function signInDiscordUser(env, profile) {
     if (!env.img_d1?.prepare) throw new Error('Discord identity requires D1');
     const now = Date.now();
-    const existing = await env.img_d1.prepare('SELECT role, status, public_handle FROM users WHERE discord_id = ?').bind(user.id).first();
-    if (existing?.status === 'suspended' && user.id !== DISCORD_OWNER_ID) throw new Error('Account is suspended');
-    const role = user.id === DISCORD_OWNER_ID ? 'owner' : (existing?.role || 'member');
-    const username = user.global_name || user.username;
-    const avatar = user.avatar ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png` : null;
-    await env.img_d1.prepare('INSERT INTO users (discord_id, username, avatar, role, status, used_bytes, last_login_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(discord_id) DO UPDATE SET username = excluded.username, avatar = excluded.avatar, role = excluded.role, last_login_at = excluded.last_login_at, updated_at = excluded.updated_at').bind(user.id, username, avatar, role, 'active', 0, now, now, now).run();
-    return { id: user.id, username, avatar, role, publicHandle: existing?.public_handle || null };
+    const user = await env.img_d1.prepare(`UPDATE users SET username = ?, avatar = ?,
+        role = CASE WHEN discord_id = ? THEN 'owner' ELSE role END, last_login_at = ?, updated_at = ?
+        WHERE discord_id = ? AND (status <> 'suspended' OR discord_id = ?)
+        RETURNING role, public_handle`).bind(profile.username, profile.avatar, DISCORD_OWNER_ID, now, now, profile.id, DISCORD_OWNER_ID).first();
+    if (user) return { ...profile, role: user.role, publicHandle: user.public_handle };
+    if (await env.img_d1.prepare('SELECT 1 FROM users WHERE discord_id = ?').bind(profile.id).first()) throw new Error('Account is suspended');
+    return null;
 }
 
 export async function createDiscordSession(env, identity) {

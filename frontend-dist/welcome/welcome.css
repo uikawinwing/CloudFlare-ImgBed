@@ -47,7 +47,7 @@ body::after {
 .public-links { justify-content: flex-start; gap: 32px; font-weight: 400; letter-spacing: .08em; }
 .public-links a { padding-block: 22px; }
 .public-links .is-active::after { display: none; }
-.welcome-mobile-discover { display: none; }
+.welcome-mobile-editor { display: none; }
 .nav-actions { gap: 22px; font-size: 13px; letter-spacing: .06em; }
 .nav-actions .text-button, .nav-actions .primary-button, .theme-button {
   min-height: 36px;
@@ -132,8 +132,8 @@ body::after {
   .public-nav .site-brand-symbol { width: 108px; }
   .public-nav [data-site-brand-text] { max-width: 80px; }
   .nav-actions { gap: 10px; }
-  .welcome-mobile-discover { display: inline-flex; align-items: center; min-height: 36px; color: var(--app-muted-strong); }
-  .welcome-mobile-discover:hover { color: var(--app-text-strong); }
+  .welcome-mobile-editor { display: inline-flex; align-items: center; min-height: 44px; color: var(--app-muted-strong); }
+  .welcome-mobile-editor:hover { color: var(--app-text-strong); }
   .nav-actions .text-button { display: inline-flex; }
   body::before {
     background-position: var(--welcome-wallpaper-mobile-x, 60%) var(--welcome-wallpaper-mobile-y, 0%);
@@ -144,7 +144,8 @@ body::after {
   .welcome-greeting { margin-block: 16px 24px; }
   .welcome-poem { padding-left: 18px; }
   .welcome-lead { font-size: 13px; }
-  .welcome-actions { gap: 22px; margin-top: 30px; }
+  .welcome-actions { gap: 16px; margin-top: 30px; }
+  .welcome-primary { padding-inline: 16px; }
   .public-footer { flex-direction: row; flex-wrap: wrap; align-items: center; padding: 24px; font-size: 10px; }
 }
 
@@ -160,9 +161,11 @@ body::after {
   .public-nav [data-site-brand-text] { max-width: 40px; }
   .nav-actions { gap: 6px; }
   .nav-actions .primary-button { padding-inline: 10px; }
-  .welcome-mobile-discover { font-size: 12px; }
+  .welcome-mobile-editor { font-size: 12px; }
   .welcome-wrap { padding-inline: 20px; }
   .welcome-greeting { letter-spacing: .12em; }
   .welcome-lead { letter-spacing: .03em; }
-  .welcome-actions { gap: 18px; }
+  .welcome-actions { gap: 12px; }
+  .welcome-primary { padding-inline: 12px; }
+  .welcome-primary, .welcome-secondary { letter-spacing: .05em; }
 }

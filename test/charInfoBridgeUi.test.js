@@ -63,7 +63,8 @@ describe('CharInfo bridge account and login integration', () => {
     const callback = runInNewContext(`${callbackSource.replace(/^import .*;\r?\n/gm, '').replace('export async function', 'async function')}\nonRequestGet`, {
       URL, Headers, Response, buildCookie, getCookie, sanitizeReturnTo,
       isDiscordAuthConfigured: () => true, exchangeDiscordCode: async () => ({ access_token: 'test-only' }),
-      fetchEligibleDiscordUser: async () => ({ user: {} }), upsertDiscordUser: async () => ({ id: 'current-user' }),
+      fetchEligibleDiscordUser: async () => ({ user: {} }), discordUserProfile: user => user,
+      signInDiscordUser: async () => ({ id: 'current-user' }),
       createDiscordSession: async () => ({ cookie: 'test_session=mock; HttpOnly' }),
     });
     const returned = await callback({ request: new Request(`https://imgbed.example/api/auth/discord/callback?state=${oauthState}&code=mock`, { headers: { Cookie: `discord_oauth_state=${oauthState}; discord_oauth_return_to=${returnCookie}` } }), env: {} });

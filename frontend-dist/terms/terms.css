@@ -1,0 +1,26 @@
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; line-height: 1.75; }
+a { color: var(--app-accent); text-underline-offset: 3px; }
+:is(a, button, input):focus-visible { outline: 2px solid var(--app-accent); outline-offset: 4px; }
+[hidden] { display: none !important; }
+
+.terms-header { padding: 16px clamp(20px, 5vw, 64px); border-bottom: 1px solid var(--app-border); }
+.terms-header a { display: inline-flex; align-items: center; color: var(--app-text-strong); font-weight: 700; text-decoration: none; }
+.terms-main { width: min(100% - 40px, 720px); margin: clamp(32px, 7vw, 72px) auto 72px; }
+.terms-main h1 { margin: 0 0 20px; color: var(--app-text-strong); font-size: clamp(26px, 4vw, 36px); line-height: 1.25; }
+.terms-main h2 { margin: 32px 0 10px; color: var(--app-text-strong); font-size: 20px; line-height: 1.4; }
+.terms-main p { margin: 0 0 14px; }
+.terms-main :is(ol, ul) { padding-inline-start: 1.65em; }
+.terms-main li + li { margin-top: 8px; }
+.terms-main .registration-intro { padding: 12px 16px; border-inline-start: 3px solid var(--app-accent); background: var(--app-accent-soft); }
+
+.registration-form { margin-top: 36px; padding: clamp(16px, 4vw, 24px); border: 1px solid var(--app-border-strong); border-radius: var(--app-radius-md); background: var(--app-surface); }
+.registration-form h2 { margin-top: 0; }
+.registration-check { display: flex; align-items: start; gap: 10px; padding-block: 6px; cursor: pointer; }
+.registration-check input { flex: 0 0 auto; width: 18px; height: 18px; margin: 5px 0 0; accent-color: var(--app-accent); }
+.terms-main .registration-status { min-height: 1.75em; margin: 0 0 8px; color: var(--app-muted); font-size: 14px; }
+.registration-status.is-error { color: var(--app-danger); }
+.registration-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+.registration-actions button { min-height: 44px; padding: 8px 16px; border: 1px solid transparent; border-radius: var(--app-radius-sm); background: var(--app-accent); color: var(--app-on-accent); font: inherit; font-weight: 650; cursor: pointer; }
+.registration-actions button:hover:enabled { background: var(--app-accent-hover); }
+.registration-actions button:disabled { opacity: .55; cursor: not-allowed; }

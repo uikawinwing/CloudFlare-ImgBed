@@ -14,10 +14,11 @@ const accountPage = readFileSync(new URL('../frontend-dist/account/index.html', 
 const previewStyles = readFileSync(new URL('../frontend-dist/preview-style.css', import.meta.url), 'utf8');
 
 describe('account media and album UI', () => {
-  it('keeps character editing in ST and only exposes album management and remote gallery links', () => {
+  it('links the web editor from the workspace without reviving the old Creator or mixing profiles into album settings', () => {
     assert.doesNotMatch(shellSource, /key: 'charinfo'|href: '\/charinfo\/'/);
     assert.doesNotMatch(source, /href="\/charinfo\/|打开 Creator|CharInfo Creator/);
-    assert.match(source, /角色资料请在 ST 的 CharInfo Manager 中编辑/);
+    assert.match(shellSource, /key: 'editor', label: '角色编辑器', href: '\/editor\/'/);
+    assert.match(source, /修改这里的姓名只会更新图库关联/);
     assert.match(source, /复制远程图库链接/);
   });
 
@@ -37,6 +38,16 @@ describe('account media and album UI', () => {
     assert.doesNotMatch(source, /selection-guidance/);
     assert.doesNotMatch(source, /file-visibility-help/);
     assert.doesNotMatch(uploadSource, /integrated-upload-helper/);
+  });
+
+  it('names the keyboard action and paints focus inside the clipped file card', () => {
+    const render = runInNewContext(
+      source.slice(source.indexOf('function escapeHtml('), source.indexOf('function isStaticCoverFile(')) +
+      source.slice(source.indexOf('function fileCard('), source.indexOf('function visibleFiles(')) +
+      'fileCard', { state: { selected: new Set(), selectionMode: false }, spoilerBadge: () => '' },
+    );
+    assert.match(render({ id: 'users/qa/A&B.png', file_type: 'image/png' }), /aria-label="打开 A&amp;B.png"/);
+    assert.match(styles, /\.media-frame:focus-visible::after\s*\{[^}]*inset:\s*5px[^}]*pointer-events:\s*none[^}]*border:\s*3px solid/);
   });
 
   it('opens a viewport-sized media viewer on the first card click', () => {
@@ -112,6 +123,9 @@ describe('account media and album UI', () => {
     assert.doesNotMatch(welcomePage, /href="\/charinfo\/"|CharInfo Creator/);
     assert.match(welcomePage, /class="primary-button welcome-primary"[^>]*href="\/discover\/"[^>]*>Discover<\/a>/);
     assert.match(welcomePage, /class="text-button welcome-secondary"[^>]*href="\/account\/\?view=albums"[^>]*>/);
+    assert.match(welcomePage, /class="welcome-actions"[\s\S]*href="\/editor\/">角色编辑器/);
+    assert.match(welcomePage, /class="welcome-mobile-editor" href="\/editor\/">角色编辑器/);
+    assert.match(discoverRoutePage, /href="\/editor\/">角色编辑器/);
     assert.match(welcomePage, /data-account-action[^>]*href="\/api\/auth\/discord[^>]*>登录<\/a>/);
     assert.doesNotMatch(welcomePage, /id="albumGrid"|welcomeFeature|welcome-shortcut|Featured|精选作品/);
     assert.doesNotMatch(welcomeSource, /loadFeed|featured|localStorage/);

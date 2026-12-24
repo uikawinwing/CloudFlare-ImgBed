@@ -27,7 +27,7 @@ describe('historical Creator upload file ID contract', () => {
 
 describe('retired CharInfo editor', () => {
   it('serves a read-only transition for the root, album deep link and old worldbook aliases', () => {
-    assert.match(creatorSource, /角色编辑已移至 ST/);
+    assert.match(creatorSource, /href="\/editor\/">打开角色编辑器/);
     assert.match(creatorSource, /href="\/account\/\?view=albums">管理我的图库/);
     assert.match(creatorSource, /下载旧草稿备份/);
     assert.doesNotMatch(creatorSource, /<form\b|<textarea\b|contenteditable|profile-core\.js|hosted-workflow\.js|editor\.css|importWorldbookFile|mergeSource/);
@@ -38,7 +38,7 @@ describe('retired CharInfo editor', () => {
     assert.doesNotMatch(creatorSource, /searchParams\.get\('album'\)|loadAlbumProfileFromQuery/);
   });
 
-  it('removes normal navigation into the editor and stops building it as part of Worker deployment', () => {
+  it('keeps the archived Creator out of normal navigation and the Worker build', () => {
     for (const path of ['index.html', 'discover/index.html', 'account/shell.js']) {
       const source = readFileSync(new URL(`../frontend-dist/${path}`, import.meta.url), 'utf8');
       assert.doesNotMatch(source, /CharInfo Creator|href[=:]\s*['"]\/charinfo\//);

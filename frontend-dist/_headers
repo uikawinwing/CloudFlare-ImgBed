@@ -1,3 +1,8 @@
+/editor/*
+  Cache-Control: no-cache
+  Referrer-Policy: no-referrer
+  Content-Security-Policy: frame-ancestors 'self' http: https:
+
 /charinfo-upload/*
   Cache-Control: no-store
   Referrer-Policy: same-origin
@@ -6,3 +11,8 @@
   Content-Security-Policy: frame-ancestors 'none'
   X-Frame-Options: DENY
   Referrer-Policy: no-referrer
+
+/terms/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+  Referrer-Policy: same-origin

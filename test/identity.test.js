@@ -36,6 +36,7 @@ describe('Discord identity policy', () => {
         assert.strictEqual(sanitizeReturnTo('https://evil.test'), '/studio');
         assert.strictEqual(sanitizeReturnTo('//evil.test'), '/studio');
         assert.strictEqual(sanitizeReturnTo('/\\evil.test'), '/studio');
+        assert.strictEqual(sanitizeReturnTo('/\t/evil.test'), '/studio');
     });
 
     it('makes the fixed Discord account the owner', () => {

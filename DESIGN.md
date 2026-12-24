@@ -47,7 +47,7 @@ The account sidebar owns navigation on large screens. Content uses the existing 
 
 Embedded Maintenance Tools center the toolbar and dashboard on a shared 1160px maximum width. Summary values sit next to their icons, distribution labels start next to their color markers, and counts align at the end of each row. The dashboard retains its single-column layout on narrow screens. `frontend-dist/account/legacy-embedded.css` owns this layout.
 
-The retired CharInfo route uses a single reading column, with a primary path to album management and a separate legacy-draft recovery section below a hairline divider. Keep it readable on phones and let the document scroll naturally.
+The retired CharInfo route uses a single reading column with links to the current editor and album management. Keep legacy-draft recovery in its own section below a hairline divider. Let the document scroll naturally on phones.
 
 ## Shapes
 
@@ -59,13 +59,13 @@ The CharInfo retirement notice uses flat sections and shared public buttons, wit
 
 Sensitive values are masked by default and use a local reveal control. Save uses server-confirmed feedback; unsaved settings use the existing app dialog treatment before navigation.
 
-The workspace wordmark links to All Files and follows the same in-app navigation as My Files. Public wordmarks use the configured brand link.
+The workspace wordmark links to All Files and follows the same in-app navigation as My Files. Public wordmarks use the configured brand link. New Discord users read the public terms on a single, scrollable reading page before confirming registration with an unchecked checkbox and an explicit action. Returning users sign in directly.
 
 The sidebar and settings tabs list the same native settings in the same order. Maintenance tools remain a separate sidebar destination. After an administrator opens settings, load sibling configuration in the background and reuse recent server responses while the settings area is open. Website settings and welcome wallpapers share a response. Loading and error states keep the tabs available. Load the management token list on entry to Security & Automation, since the endpoint also removes expired tokens.
 
 On narrow screens, ordinary action buttons keep their content width and wrap as a group instead of expanding to fill spare space. Keep the established touch height. Equal-width navigation segments and paired dialog confirmation actions retain their existing layout.
 
-The welcome page uses a full-viewport wallpaper, a transparent 64px fixed header, and copy anchored at the lower left. Its greeting and four-stanza welcome text use the reading face defined under Typography, with a hairline rule beside the text. Discover is the contrasting square primary link; My Albums is an underlined secondary link, while sign-in and upload stay in the header. `welcome/welcome.css` owns this page-specific composition and typography, using the shared theme colors and original vector wordmark. Phone layouts remain left-aligned, retain space above the copy for the wallpaper, and scroll naturally. Existing wallpaper queues, crop positions, opacity, and custom site branding keep their existing owners.
+The welcome page uses a full-viewport wallpaper, a transparent 64px fixed header, and copy anchored at the lower left. Its greeting and four-stanza welcome text use the reading face defined under Typography, with a hairline rule beside the text. Discover is the contrasting square primary link. My Albums and the character editor use underlined secondary links. Sign-in, upload and a direct editor shortcut remain in the header on phones. `welcome/welcome.css` owns this page-specific composition and typography, using the shared theme colors and original vector wordmark. Phone layouts remain left-aligned, retain space above the copy for the wallpaper, and scroll naturally. Existing wallpaper queues, crop positions, opacity, and custom site branding keep their existing owners.
 
 Welcome-page wallpapers use the existing native settings shell, fields, save feedback, and unsaved-change dialog. Their ordered queue is independent of workspace wallpaper settings. Administrators can adjust desktop and phone crop positions separately; the welcome page retains its theme-aware text overlay and pauses automatic changes when the page is hidden or reduced motion is requested.
 
@@ -73,7 +73,9 @@ Website settings use that same native shell and only expose controls consumed by
 
 Security settings reuse the native shell for active moderation, upload location records, file access, and management API tokens. The interface explains Discord sign-in and excludes legacy password and session controls. Review service credentials stay masked; only the selected service's credential is shown. Token creation is optional, displays the complete token only after successful creation, and keeps creation and revocation separate from saving site policies. Whitelist wording makes clear that it affects public access to all files.
 
-Character profiles are authored and saved only in SillyTavern's CharInfo Manager. ImgBed's `/charinfo/` is a read-only transition page using shared public navigation and theme tokens; `frontend-dist/charinfo/retired.css` owns its narrow reading layout. It links to album management and offers an explicit download of the original browser-local draft without editing, uploading or deleting it. Legacy worldbook URLs lead to the same page. The old editor stylesheet and profile modules are not loaded by this page.
+The standalone editor at `/editor/` shares its canvas and tools with SillyTavern's embedded full editor. The welcome page and the workspace sidebar link directly to it. The editor has its own full-screen layout. SillyTavern handles quick creation and writes to the active chat and worldbook.
+
+ImgBed's `/charinfo/` is a read-only transition page using shared public navigation and theme tokens. `frontend-dist/charinfo/retired.css` owns its narrow reading layout. It links to the current editor and album management and offers an explicit download of the original browser-local draft without editing, uploading or deleting it. Legacy worldbook URLs lead to the same page. The old editor stylesheet and profile modules are not loaded by this page.
 
 Album management and popup selection reuse the account workspace's existing controls, dialogs and feedback. Ordinary action buttons retain their content width on mobile. The album identity field remains minimal association metadata required by the gallery feed, not a profile form. Explain that connecting returns a public gallery reference and that the user must preview and save in ST. Preserve the private same-origin account operations and server ownership checks; manual URL copy remains available when a browser cannot retain the opener.
 

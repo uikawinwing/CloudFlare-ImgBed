@@ -1,4 +1,5 @@
-import { buildCookie, createDiscordSession, exchangeDiscordCode, fetchEligibleDiscordUser, getCookie, isDiscordAuthConfigured, sanitizeReturnTo, upsertDiscordUser } from '../../../utils/auth/discordIdentity.js';
+import { buildCookie, createDiscordSession, discordUserProfile, exchangeDiscordCode, fetchEligibleDiscordUser, getCookie, isDiscordAuthConfigured, sanitizeReturnTo, signInDiscordUser } from '../../../utils/auth/discordIdentity.js';
+import { beginDiscordRegistration } from '../../../utils/auth/discordRegistration.js';
 
 export async function onRequestGet({ request, env }) {
     const url = new URL(request.url);
@@ -9,10 +10,18 @@ export async function onRequestGet({ request, env }) {
     try {
         const token = await exchangeDiscordCode(env, code);
         const { user } = await fetchEligibleDiscordUser(token.access_token);
-        const identity = await upsertDiscordUser(env, user);
-        const { cookie } = await createDiscordSession(env, identity);
+        const profile = discordUserProfile(user);
+        const identity = await signInDiscordUser(env, profile);
         const returnTo = sanitizeReturnTo(getCookie(request, 'discord_oauth_return_to'));
-        const headers = new Headers({ Location: returnTo, 'Set-Cookie': cookie });
+        const headers = new Headers({ 'Cache-Control': 'no-store' });
+        if (identity) {
+            headers.set('Location', returnTo);
+            headers.append('Set-Cookie', (await createDiscordSession(env, identity)).cookie);
+        } else {
+            const pending = await beginDiscordRegistration(env.img_d1, profile, returnTo);
+            headers.set('Location', `/terms/?register=${pending.id}`);
+            headers.append('Set-Cookie', pending.cookie);
+        }
         headers.append('Set-Cookie', buildCookie('discord_oauth_state', '', 0));
         headers.append('Set-Cookie', buildCookie('discord_oauth_return_to', '', 0));
         return new Response(null, { status: 302, headers });

@@ -26,6 +26,7 @@ import * as apiPublicGalleryParamOwnerSlugParamAlbumSlug from '../../functions/a
 import * as apiUserAlbumsCatchAllIdCharinfo from '../../functions/api/user/albums/[[id]]/charinfo.js';
 import * as apiUserAlbumsCatchAllIdItems from '../../functions/api/user/albums/[[id]]/items.js';
 import * as apiAuthDiscordCallback from '../../functions/api/auth/discord/callback.js';
+import * as apiAuthDiscordRegister from '../../functions/api/auth/discord/register.js';
 import * as apiManageBatchList from '../../functions/api/manage/batch/list.js';
 import * as apiManageBatchSettings from '../../functions/api/manage/batch/settings.js';
 import * as apiManageCusConfigBlockip from '../../functions/api/manage/cusConfig/blockip.js';
@@ -114,6 +115,7 @@ const routes = [
     { path: '/api/user/albums/:id/charinfo', segments: [{"type":"static","value":"api"},{"type":"static","value":"user"},{"type":"static","value":"albums"},{"type":"dynamic","name":"id","array":true},{"type":"static","value":"charinfo"}], module: apiUserAlbumsCatchAllIdCharinfo, middlewares: [mw_api, mw_api_user] },
     { path: '/api/user/albums/:id/items', segments: [{"type":"static","value":"api"},{"type":"static","value":"user"},{"type":"static","value":"albums"},{"type":"dynamic","name":"id","array":true},{"type":"static","value":"items"}], module: apiUserAlbumsCatchAllIdItems, middlewares: [mw_api, mw_api_user] },
     { path: '/api/auth/discord/callback', segments: [{"type":"static","value":"api"},{"type":"static","value":"auth"},{"type":"static","value":"discord"},{"type":"static","value":"callback"}], module: apiAuthDiscordCallback, middlewares: [mw_api] },
+    { path: '/api/auth/discord/register', segments: [{"type":"static","value":"api"},{"type":"static","value":"auth"},{"type":"static","value":"discord"},{"type":"static","value":"register"}], module: apiAuthDiscordRegister, middlewares: [mw_api] },
     { path: '/api/manage/batch/list', segments: [{"type":"static","value":"api"},{"type":"static","value":"manage"},{"type":"static","value":"batch"},{"type":"static","value":"list"}], module: apiManageBatchList, middlewares: [mw_api, mw_api_manage] },
     { path: '/api/manage/batch/settings', segments: [{"type":"static","value":"api"},{"type":"static","value":"manage"},{"type":"static","value":"batch"},{"type":"static","value":"settings"}], module: apiManageBatchSettings, middlewares: [mw_api, mw_api_manage] },
     { path: '/api/manage/cusConfig/blockip', segments: [{"type":"static","value":"api"},{"type":"static","value":"manage"},{"type":"static","value":"cusConfig"},{"type":"static","value":"blockip"}], module: apiManageCusConfigBlockip, middlewares: [mw_api, mw_api_manage] },
