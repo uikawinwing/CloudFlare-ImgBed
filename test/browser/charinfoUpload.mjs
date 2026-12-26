@@ -131,7 +131,7 @@ test('website gallery previews and selects WebM and MP4 on mobile and desktop', 
         assert.equal(await page.locator('.picker-tile[aria-pressed="true"]').count(), items.indexOf(item));
         await press(button('选择此视频'));
         assert.equal(await button(item.file_name).getAttribute('aria-pressed'), 'true');
-        assert.equal(await page.locator('.picker-player video').count(), 0);
+        await page.locator('.picker-player video').waitFor({ state: 'detached' });
       }
       await press(button('添加 2 项'));
       await page.locator('.gallery-card video').first().waitFor();
@@ -160,6 +160,8 @@ test('website editor signs in without losing work, uploads and selects existing 
         return route.fulfill({ contentType: 'text/html', headers: { 'Set-Cookie': 'user_session=browser-a; Path=/; HttpOnly; Secure' },
           body: '<script>location.replace("/editor/?signed-in=1")</script>' });
       }
+      if (url.pathname.endsWith('.mp4') && process.env.CHARINFO_PICKER_VIDEO_DIR)
+        return route.fulfill({ path: path.join(process.env.CHARINFO_PICKER_VIDEO_DIR, 'sample.mp4'), contentType: 'video/mp4' });
       if (/^\/(file|thumb)\//.test(url.pathname)) return route.fulfill({ contentType: 'image/png', body: png });
       if (!url.pathname.startsWith('/api/')) return route.fulfill(staticResponse(url));
       const result = await dispatch(runtime, url.href, request.method(), await request.allHeaders(), request.postDataBuffer());
@@ -173,6 +175,26 @@ test('website editor signs in without losing work, uploads and selects existing 
     await page.locator('[data-panel=gallery]').click();
     const choose = name => page.getByRole('button', { name, exact: true }).first().click();
     await choose('本地上传');
+    const file = { name: 'sky.png', mimeType: 'image/png', buffer: png };
+    const files = [file, { ...file, name: 'discard.png' }];
+    for (const ext of process.env.CHARINFO_PICKER_VIDEO_DIR ? ['webm','mp4'] : []) {
+      files.push({ name: 'sample.' + ext, mimeType: 'video/' + ext,
+        buffer: readFileSync(path.join(process.env.CHARINFO_PICKER_VIDEO_DIR, 'sample.' + ext)) });
+    }
+    await page.locator('.upload-file-picker input').setInputFiles(files);
+    await page.locator('.canvas img[src^="blob:"]').first().waitFor();
+    await page.locator('[data-panel=framing]').click();
+    const zoom = page.locator('.properties input[type=range]').first();
+    await zoom.fill('1.35');
+    for (const video of files.slice(2)) {
+      await page.locator('button[title="' + video.name + '"]').click();
+      await page.waitForFunction(() => [...document.querySelectorAll('.canvas video')].some(v => v.videoWidth && v.currentSrc.startsWith('blob:')));
+      await zoom.fill('1.52');
+    }
+    await page.locator('[data-panel=gallery]').click();
+    const keptCount = files.length === 4 ? 2 : 1;
+    for (let i = files.length; i > keptCount; i--) await page.getByRole('button', { name: '取消待上传' }).nth(1).click();
+    assert.ok(!requests.some(path => path.startsWith('/api/user/charinfo/')));
     const opened = context.waitForEvent('page');
     await page.getByRole('link', { name: '用 Discord 登录' }).click();
     const popup = await opened;
@@ -182,8 +204,19 @@ test('website editor signs in without losing work, uploads and selects existing 
       throw new Error(JSON.stringify({ errors, requests, account: await page.locator('.website-account').innerText() }) + error.message);
     });
     assert.equal(await page.locator('#profile-fields input[required]').first().inputValue(), '晴天');
-    await page.locator('.upload-file-picker input').setInputFiles({ name: 'sky.png', mimeType: 'image/png', buffer: png });
-    await choose('上传并保存图库');
+    await page.getByText(/当前账号/).first().waitFor();
+    assert.ok(!requests.some(path => path.startsWith('/api/user/charinfo/')));
+    await page.locator('.save-bar .primary-button').click();
+    await page.locator('.save-feedback .success').waitFor();
+    const saved = await page.evaluate(() => localStorage.getItem('charinfo:editor:v1:晴天'));
+    assert.ok(!saved.includes('blob:'));
+    const frames = Object.entries(JSON.parse(saved).portraitFraming);
+    assert.equal(frames.length, keptCount);
+    assert.equal(frames[0][1].mobile.zoom, 1.35);
+    if (keptCount === 2) {
+      assert.ok(frames[1][0].includes('.mp4'));
+      assert.equal(frames[1][1].mobile.zoom, 1.52);
+    }
     await page.locator('.upload-saved').waitFor();
     await page.setViewportSize({ width: 1440, height: 940 });
     const other = await context.newPage();
@@ -198,9 +231,9 @@ test('website editor signs in without losing work, uploads and selects existing 
     assert.ok(url.startsWith(httpsOrigin + '/file/'));
     await other.locator('.save-bar .primary-button').click();
     await other.locator('.save-feedback .success').waitFor();
-    assert.equal(requests.filter(path => path === '/api/user/charinfo/file').length, 1);
+    assert.equal(requests.filter(path => path === '/api/user/charinfo/file').length, keptCount);
     assert.ok(!requests.some(path => path.startsWith('/charinfo-upload/') || path.startsWith('/api/charinfo-upload/')));
-    assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM files').first()).count, 1);
+    assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM files').first()).count, keptCount);
     assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM albums').first()).count, 1);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); await runtime.dispose(); }
