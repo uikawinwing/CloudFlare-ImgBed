@@ -49,7 +49,15 @@ async function compress(file) {
     const blob = await new Promise(resolve => canvas.toBlob(resolve,'image/webp',0.9));
     if (blob?.type !== 'image/webp') throw Error('浏览器无法编码 WebP');
     if (blob.size > 2*MiB) throw Error('压缩后超过 2 MiB，请先缩小原图');
-    return blob;
+    const edge = Math.max(canvas.width,canvas.height);
+    if (edge <= 320) return [blob];
+    canvas.width = Math.max(1,Math.round(bitmap.width*320/Math.max(bitmap.width,bitmap.height)));
+    canvas.height = Math.max(1,Math.round(bitmap.height*320/Math.max(bitmap.width,bitmap.height)));
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+    const preview = await new Promise(resolve => canvas.toBlob(resolve,'image/webp',0.85));
+    if (preview?.type !== 'image/webp' || preview.size > 256*1024) throw Error('无法生成备用缩略图');
+    return [blob,preview];
   } finally {
     bitmap.close();
     canvas.width = canvas.height = 0;
@@ -57,8 +65,11 @@ async function compress(file) {
 }
 
 export function validResult(item) {
-  return typeof item?.url === 'string' && /^https:\/\/files\.catbox\.moe\/[a-z0-9]+\.webp$/i.test(item.url)
-    && item.thumbnail === `https://wsrv.nl/?url=${item.url.slice(8)}&w=320&output=webp&q=85`;
+  const catbox = /^https:\/\/files\.catbox\.moe\/[a-z0-9]+\.webp$/i;
+  if (item?.fallback && !catbox.test(item.fallback)) return false;
+  const suffix = item?.fallback ? '&default=' + encodeURIComponent(item.fallback) : '';
+  return typeof item?.url === 'string' && catbox.test(item.url)
+    && item.thumbnail === `https://wsrv.nl/?url=${item.url.slice(8)}&w=320&output=webp&q=85` + suffix;
 }
 
 export async function uploadCatbox(items, signal, update) {
@@ -68,7 +79,8 @@ export async function uploadCatbox(items, signal, update) {
     batch.forEach(({item}) => update(item,'上传中'));
     try {
       const response = await fetch('/api/user/catbox', {
-        method:'POST', body:new Blob(batch.map(entry => entry.blob),{type:'application/octet-stream'}),
+        method:'POST', headers:{'X-Catbox-Frames':batch.map(entry => entry.frames.length).join('')},
+        body:new Blob(batch.flatMap(entry => entry.frames),{type:'application/octet-stream'}),
         redirect:'error', signal:AbortSignal.timeout(65000),
       });
       const data = await response.json();
@@ -80,7 +92,7 @@ export async function uploadCatbox(items, signal, update) {
         batch.forEach(({item},i) => {
           const result = data.results[i];
           if (validResult(result)) {
-            Object.assign(item,{url:result.url,thumbnail:result.thumbnail,bytes:result.bytes});
+            Object.assign(item,{url:result.url,thumbnail:result.thumbnail,fallback:result.fallback,previewFailed:result.previewFailed,bytes:result.bytes});
             update(item,'已上传');
           } else update(item,result?.error || '未收到有效链接',true);
         });
@@ -95,16 +107,17 @@ export async function uploadCatbox(items, signal, update) {
   for (const item of items) {
     if (signal.aborted || stopped) break;
     update(item,'本机压缩中');
-    let blob;
-    try { blob = await compress(item.file); }
+    let frames;
+    try { frames = await compress(item.file); }
     catch (error) {
       update(item,error.constructor === Error ? error.message : '图片解码失败',true);
       continue;
     }
-    if (size + blob.size > 6*MiB) await flush();
+    const bytes = frames.reduce((sum,frame) => sum + frame.size,0);
+    if (size + bytes > 6*MiB) await flush();
     if (signal.aborted || stopped) break;
-    batch.push({item,blob});
-    size += blob.size;
+    batch.push({item,frames});
+    size += bytes;
     update(item,'等待上传');
     if (batch.length === 4) await flush();
   }

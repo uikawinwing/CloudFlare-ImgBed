@@ -17,18 +17,18 @@ async function reserve(db, id, count) {
         RETURNING 1 AS accepted`).bind(day,count,path,count,day,count,path,path,count,day,day,count,path,count).first();
 }
 
-// The browser concatenates up to four canvas outputs. RIFF already frames
+// The browser concatenates up to four images with optional previews. RIFF already frames
 // each image with its byte length. No filenames or user-controlled destinations.
 function splitImages(buffer) {
     const view = new DataView(buffer);
     const fourCC = i => view.getUint32(i);
     const images = [];
     for (let p = 0; p < buffer.byteLength;) {
-        if (images.length === 4 || p + 30 > buffer.byteLength || fourCC(p) !== 0x52494646 || fourCC(p+8) !== 0x57454250) return null;
+        if (images.length === 8 || p + 30 > buffer.byteLength || fourCC(p) !== 0x52494646 || fourCC(p+8) !== 0x57454250) return null;
         const size = view.getUint32(p+4,true) + 8;
         const end = p + size;
         if (size < 30 || size > 2 * MiB || end > buffer.byteLength) return null;
-        let pixels = false, chunks = 0;
+        let pixels = false, chunks = 0, edge = 0;
         for (let i = p+12; i < end;) {
             if (++chunks > 5 || i+8 > end || pixels) return null;
             const type = fourCC(i), n = view.getUint32(i+4,true);
@@ -36,12 +36,14 @@ function splitImages(buffer) {
             if (type === 0x56503820) { // VP8 lossy key frame
                 if (n < 10 || (fourCC(i+10) & 0xffffff) !== 0x9d012a) return null;
                 const w = view.getUint16(i+14,true) & 16383, h = view.getUint16(i+16,true) & 16383;
-                if (!w || !h || Math.max(w,h) > 1920) return null;
+                edge = Math.max(w,h);
+                if (!w || !h || edge > 1920) return null;
                 pixels = true;
             } else if (type === 0x5650384c) { // VP8L
                 if (n < 5 || view.getUint8(i+8) !== 47) return null;
                 const bits = view.getUint32(i+9,true);
-                if (Math.max(bits & 16383,(bits >>> 14) & 16383) >= 1920) return null;
+                edge = Math.max(bits & 16383,(bits >>> 14) & 16383) + 1;
+                if (edge > 1920) return null;
                 pixels = true;
             } else if (type === 0x56503858) { // VP8X, no animation
                 if (i !== p+12 || n !== 10 || (view.getUint8(i+8) & 2)) return null;
@@ -49,7 +51,7 @@ function splitImages(buffer) {
             i += 8+n+(n%2);
         }
         if (!pixels) return null;
-        images.push(new Uint8Array(buffer,p,size));
+        images.push({ data:new Uint8Array(buffer,p,size), edge });
         p = end;
     }
     return images.length ? images : null;
@@ -62,7 +64,7 @@ async function sendImage(image) {
     const encoded = new Response(form);
     try {
         const res = await fetch('https://catbox.moe/user/api.php', {
-            method:'POST', body:await encoded.arrayBuffer(), redirect:'manual', signal:AbortSignal.timeout(25000),
+            method:'POST', body:await encoded.arrayBuffer(), redirect:'manual', signal:AbortSignal.timeout(14000),
             headers:{ 'Content-Type':encoded.headers.get('Content-Type'), 'User-Agent':'Charatopia-Staging/1.0 (image upload)' },
         });
         if (!res.ok) {
@@ -82,6 +84,18 @@ async function sendImage(image) {
     }
 }
 
+// Only upload a backup after the main file succeeded. A failed backup should
+// never discard a usable direct link or trigger another main upload.
+async function sendPair({ main, preview }) {
+    const result = await sendImage(main);
+    if (!result.url) return result;
+    const backup = preview ? await sendImage(preview) : result;
+    if (!backup.url) result.previewFailed = true;
+    result.fallback = backup.url || result.url;
+    result.thumbnail += '&default=' + encodeURIComponent(result.fallback);
+    return result;
+}
+
 export async function onRequestPost({ request, env }) {
     if (env.IMGBED_RUNTIME_SCOPE !== 'staging') return fail(404,'未开放');
     if (request.headers.get('Origin') !== new URL(request.url).origin) return fail(403,'请从本站上传');
@@ -94,14 +108,25 @@ export async function onRequestPost({ request, env }) {
     const buffer = await request.arrayBuffer();
     const images = length === buffer.byteLength && splitImages(buffer);
     if (!images) return fail(400,'请使用本机压缩后的静态 WebP');
+    // Each digit counts the WebP frames for one source (main, then optional backup).
+    const layout = request.headers.get('X-Catbox-Frames') ?? '1'.repeat(images.length);
+    if (!/^[12]{1,4}$/.test(layout)) return fail(400,'批次格式错误');
+    const pairs = [];
+    for (const count of layout) {
+        const main = images.shift();
+        const preview = count === '2' ? images.shift() : null;
+        if (!main || (count === '2' && (!preview || preview.edge > 320 || preview.data.length > 256*1024))) return fail(400,'缩略图格式错误');
+        pairs.push({ main:main.data, preview:preview?.data });
+    }
+    if (images.length) return fail(400,'批次格式错误');
     try {
-        if (!await reserve(env.img_d1,identity.id,images.length)) return fail(429,'个人或全站今日剩余额度不足，请在 UTC 零点后再试');
+        if (!await reserve(env.img_d1,identity.id,pairs.length)) return fail(429,'个人或全站今日剩余额度不足，请在 UTC 零点后再试');
     } catch {
         return fail(503,'暂时无法核对额度，已暂停上传');
     }
     const results = [];
-    for (let i = 0; i < images.length; i += 2) {
-        results.push(...await Promise.all(images.slice(i,i+2).map(sendImage)));
+    for (let i = 0; i < pairs.length; i += 2) {
+        results.push(...await Promise.all(pairs.slice(i,i+2).map(sendPair)));
     }
     return Response.json({ results },{ headers:{ 'Cache-Control':'no-store' } });
 }

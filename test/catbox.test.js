@@ -42,6 +42,22 @@ describe('staging Catbox batches', () => {
         assert.deepEqual(Buffer.from(await form.get('fileToUpload').arrayBuffer()),image);
         assert.equal(db.db.prepare('SELECT COUNT(*) AS n FROM files').get().n,0);
     });
+    it('pairs backup thumbnails with their original and keeps the main URL on partial failure', async () => {
+        const headers = { 'X-Catbox-Frames':'2' };
+        assert.equal((await post(image,headers)).status,400);
+        const body = Buffer.concat([image,image]);
+        const failed = (await (await post(body,headers)).json()).results[0];
+        assert.ok(failed.previewFailed && validResult(failed));
+        assert.equal(failed.url,link);
+        let n = 0;
+        const small = 'https://files.catbox.moe/tiny12.webp';
+        globalThis.fetch = async () => new Response(n++ === 0 ? link : small);
+        const result = (await (await post(body,headers)).json()).results[0];
+        assert.ok(validResult(result));
+        assert.equal(new URL(result.thumbnail).searchParams.get('default'),small);
+        assert.equal(result.url,link);
+        assert.equal(n,2);
+    });
     it('rejects invalid inputs, anonymous, suspended, cross-site and production requests',async () => {
         assert.equal((await post(image,{Cookie:''})).status,401);
         assert.equal((await post(image,{Origin:'https://other.test'})).status,403);

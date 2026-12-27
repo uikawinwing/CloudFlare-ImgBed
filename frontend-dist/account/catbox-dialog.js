@@ -12,7 +12,7 @@ export function openCatbox(userId) {
   dialog.className = 'catbox-dialog';
   dialog.setAttribute('aria-labelledby','catbox-title');
   dialog.innerHTML = `<header><h2 id="catbox-title">Catbox 批量外链</h2><button type="button" class="button" data-close>关闭</button></header>
-    <p>本机转成 WebP（质量 90%，长边最多 1920 像素），仅上传压缩图。缩略图由 wsrv.nl 提供。</p>
+    <p>本机转成 WebP（质量 90%，长边最多 1920 像素），大图另存一张 320 像素的备用小图到 Catbox。缩略图优先使用 wsrv.nl。</p>
     <p class="catbox-warning">匿名上传到 Catbox，任何拿到链接的人都能查看。本站无法撤回图片，也不会将它加入「我的文件」。</p>
     <div class="catbox-pick"><input hidden type="file" multiple accept="image/png,image/jpeg,image/webp">
       <button class="button" data-pick>选择图片</button><span>或拖到这里 · 静态 PNG、JPEG、WebP<br>每次最多 40 张，单张 20 MiB，每人每天 100 张（UTC）</span></div>
@@ -24,7 +24,7 @@ export function openCatbox(userId) {
   const find = selector => dialog.querySelector(selector);
   const status = find('[role=status]');
   const input = find('input');
-  const results = () => items.filter(validResult).map(({name,url,thumbnail,bytes}) => ({name,url,thumbnail,bytes}));
+  const results = () => items.filter(validResult).map(({name,url,thumbnail,fallback,previewFailed,bytes}) => ({name,url,thumbnail,fallback,previewFailed,bytes}));
   function refresh() {
     const done = results();
     const pending = items.filter(item => !item.url);
@@ -49,14 +49,14 @@ export function openCatbox(userId) {
       preview.alt = '';
       preview.loading = 'lazy';
       preview.referrerPolicy = 'no-referrer';
-      preview.onerror = () => { preview.onerror = null; preview.src = item.url; };
+      preview.onerror = () => { preview.onerror = null; preview.src = item.fallback || item.url; };
       preview.src = item.thumbnail;
       const link = document.createElement('a');
       link.href = link.textContent = item.url;
       link.target = '_blank';
       link.rel = 'noreferrer';
       item.row.querySelector('div').append(link);
-      item.row.querySelector('small').textContent = `${Math.ceil(item.bytes/1024)} KiB`;
+      item.row.querySelector('small').textContent = `${Math.ceil(item.bytes/1024)} KiB${item.previewFailed ? " · 备用小图上传失败" : ""}`;
       const copy = document.createElement('button');
       copy.className = 'button';
       copy.textContent = '复制直链';
