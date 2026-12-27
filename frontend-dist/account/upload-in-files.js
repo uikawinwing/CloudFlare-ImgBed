@@ -151,6 +151,8 @@ function patchFilesView() {
     options = document.createElement('div');
     options.className = 'integrated-upload-options';
     options.innerHTML = '<div><label><input type="checkbox" id="uploadNsfw" aria-describedby="uploadNsfwHint">标记为 NSFW</label><small id="uploadNsfwHint">本批文件在网站预览中默认模糊，点击后显示。</small></div><div><label><input type="checkbox" id="compressVideos" aria-describedby="compressVideosHint">上传前压缩视频</label><small id="compressVideosHint">在本机压缩并移除音轨，预览后上传。图片不受影响。</small></div>';
+    const catbox = section.querySelector('.catbox-trigger');
+    if (catbox) options.prepend(catbox);
     anchor.insertAdjacentElement('afterend', options);
   }
   const nsfwOption = options.querySelector('#uploadNsfw');

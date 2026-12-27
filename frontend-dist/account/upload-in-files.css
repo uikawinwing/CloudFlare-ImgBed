@@ -330,3 +330,35 @@
     grid-template-columns: minmax(0, 1fr) auto;
   }
 }
+
+.catbox-dialog {
+  width: min(720px, 94vw);
+  max-height: 90dvh;
+  padding: clamp(16px, 4vw, 26px);
+  color: var(--text);
+  background: var(--surface-strong);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.catbox-dialog::backdrop { background: rgb(0 0 0 / 54%); }
+.catbox-dialog [hidden] { display: none !important; }
+.catbox-dialog header, .catbox-actions, .catbox-pick, .catbox-dialog li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.catbox-dialog header { justify-content: space-between; }
+.catbox-dialog h2 { font-size: 20px; margin: 0; }
+.catbox-dialog p, .catbox-dialog small, .catbox-pick { color: var(--muted); }
+.catbox-dialog .catbox-warning { color: var(--text); font-weight: 600; }
+.catbox-pick, .catbox-actions { flex-wrap: wrap; margin: 14px 0; }
+.catbox-pick { background: var(--surface-hover); border: 1px dashed var(--border-strong); border-radius: var(--radius-md); padding: 16px; font-size: 13px; }
+.catbox-dialog ol { padding: 0; max-height: 38dvh; overflow: auto; }
+.catbox-dialog li { padding: 10px 0; border-top: 1px solid var(--border); }
+.catbox-dialog li div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.catbox-dialog li small { display: block; }
+.catbox-dialog li.failed small { color: var(--danger); }
+.catbox-dialog li a { color: var(--accent); font-size: 13px; text-decoration: underline; }
+.catbox-dialog img { width: 52px; height: 64px; object-fit: contain; border-radius: 6px; }

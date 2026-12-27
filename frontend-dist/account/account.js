@@ -396,6 +396,17 @@ function renderFiles({ focusSearch = false } = {}) {
     ${filtered.length ? `<div class="media-grid">${filtered.map(fileCard).join('')}</div>` : `<div class="empty-state"><span class="empty-icon">${icons.image}</span><h2>${state.fileQuery || state.filter !== 'all' ? '没有符合条件的文件' : '还没有上传文件'}</h2><p>${state.fileQuery || state.filter !== 'all' ? '试试更换筛选条件或搜索词。' : '使用上方“上传文件”，或直接拖拽 / Ctrl+V 粘贴 JPG、PNG、GIF、WebP、AVIF、MP4 或 WebM。'}</p></div>`}
     ${state.filesNextCursor ? `<div class="load-more"><button class="button" id="loadMoreFiles" type="button">加载更多</button></div>` : ''}
   </section>`;
+  if (location.hostname === 'imgbed-staging.uika.cc.cd') {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'button catbox-trigger';
+    button.textContent = 'Catbox 批量外链';
+    button.onclick = async () => {
+      try { (await import('./catbox-dialog.js')).openCatbox(state.user.id); }
+      catch { button.textContent = '加载失败，点击重试'; }
+    };
+    main.querySelector('.file-toolbar').after(button);
+  }
   bindFileEvents();
   bindCharInfoBridge();
   observeVideos();

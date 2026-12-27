@@ -72,6 +72,7 @@ import * as apiModerationFiles from '../../functions/api/moderation/files.js';
 import * as apiPublicDiscover_index from '../../functions/api/public/discover/index.js';
 import * as apiPublicList from '../../functions/api/public/list.js';
 import * as apiUserAlbums_index from '../../functions/api/user/albums/index.js';
+import * as apiUserCatbox from '../../functions/api/user/catbox.js';
 import * as apiUserFiles_index from '../../functions/api/user/files/index.js';
 import * as apiUserHandle from '../../functions/api/user/handle.js';
 import * as apiUserMe from '../../functions/api/user/me.js';
@@ -163,6 +164,7 @@ const routes = [
     { path: '/api/public/discover', segments: [{"type":"static","value":"api"},{"type":"static","value":"public"},{"type":"static","value":"discover"}], module: apiPublicDiscover_index, middlewares: [mw_api] },
     { path: '/api/public/list', segments: [{"type":"static","value":"api"},{"type":"static","value":"public"},{"type":"static","value":"list"}], module: apiPublicList, middlewares: [mw_api] },
     { path: '/api/user/albums', segments: [{"type":"static","value":"api"},{"type":"static","value":"user"},{"type":"static","value":"albums"}], module: apiUserAlbums_index, middlewares: [mw_api, mw_api_user] },
+    { path: '/api/user/catbox', segments: [{"type":"static","value":"api"},{"type":"static","value":"user"},{"type":"static","value":"catbox"}], module: apiUserCatbox, middlewares: [mw_api, mw_api_user] },
     { path: '/api/user/files', segments: [{"type":"static","value":"api"},{"type":"static","value":"user"},{"type":"static","value":"files"}], module: apiUserFiles_index, middlewares: [mw_api, mw_api_user] },
     { path: '/api/user/handle', segments: [{"type":"static","value":"api"},{"type":"static","value":"user"},{"type":"static","value":"handle"}], module: apiUserHandle, middlewares: [mw_api, mw_api_user] },
     { path: '/api/user/me', segments: [{"type":"static","value":"api"},{"type":"static","value":"user"},{"type":"static","value":"me"}], module: apiUserMe, middlewares: [mw_api, mw_api_user] },
