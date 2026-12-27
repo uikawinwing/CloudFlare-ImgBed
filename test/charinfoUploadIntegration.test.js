@@ -16,7 +16,8 @@ describe('upload HTTP routes with native Worker D1, R2 and streaming crypto', fu
     before(async () => {
         const bundle = await build({ bundle: true, write: false, format: 'esm', platform: 'browser', stdin: {
             resolveDir: fileURLToPath(new URL('..', import.meta.url)),
-            contents: `import { onRequestPost as pair } from './functions/api/charinfo-upload/pair.js';
+            contents: `import { protectStorage } from './functions/utils/storageBudget.js';
+                import { onRequestPost as pair } from './functions/api/charinfo-upload/pair.js';
                 import { onRequestPost as auth } from './functions/api/charinfo-upload/auth.js';
                 import { onRequestPost as launch } from './functions/api/charinfo-upload/launch.js';
                 import { onRequestPost as gallery } from './functions/api/charinfo-upload/gallery.js';
@@ -26,7 +27,7 @@ describe('upload HTTP routes with native Worker D1, R2 and streaming crypto', fu
                 import { onRequestGet as pack } from './functions/api/public/album-gallery/[albumId].js';
                 export default { async fetch(request,env,ctx) {
                     const path=new URL(request.url).pathname;
-                    const context={request,env,waitUntil:ctx.waitUntil.bind(ctx)};
+                    const context={request,env:protectStorage(env,'staging'),waitUntil:ctx.waitUntil.bind(ctx)};
                     if(path.startsWith('/api/public/album-gallery/')) return pack({...context,params:{albumId:path.split('/').pop()}});
                     const routes = path.startsWith('/api/user/charinfo/') ? {gallery:websiteGallery,file:websiteFile} : {pair,auth,launch,gallery,file};
                     const handler=routes[path.split('/').pop()];
@@ -148,6 +149,14 @@ describe('upload HTTP routes with native Worker D1, R2 and streaming crypto', fu
         assert.equal((await send('prepare', input)).status, 200);
         assert.equal((await upload(switched)).status, 409);
         assert.equal((await upload({ Origin: parentOrigin })).status, 403);
+        const key = 'imgbed.budget.v1:staging:writes';
+        const prior = await db.prepare('SELECT value FROM other_data WHERE key=?').bind(key).first();
+        const bucket = await runtime.getR2Bucket('CHARINFO_UPLOAD_STAGING');
+        const previousKeys = (await bucket.list()).objects.map(item => item.key);
+        await db.prepare("UPDATE other_data SET value=json_set(value,'$.bytes',600000000) WHERE key=?").bind(key).run();
+        assert.equal((await upload()).status, 503);
+        assert.deepEqual((await bucket.list()).objects.map(item => item.key), previousKeys);
+        await db.prepare('UPDATE other_data SET value=? WHERE key=?').bind(prior.value, key).run();
         assert.equal((await upload()).status, 200);
         assert.equal((await (await send('commit')).json()).pending, true);
         assert.equal((await (await send('commit', {}, switched)).json()).code, 'ACCOUNT_CHANGED');

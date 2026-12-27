@@ -1,3 +1,4 @@
+import { putSizedStream } from '../../../utils/storageBudget.js';
 import { purgeCFCache, purgeRandomFileListCache, purgePublicFileListCache } from "../../../utils/purgeCache";
 import { moveFileInIndex } from "../../../utils/indexManager.js";
 import { getDatabase } from '../../../utils/databaseAdapter.js';
@@ -130,7 +131,7 @@ export async function onRequest(context) {
             }
 
             // 复制到新位置
-            const copied = await R2DataBase.put(newFileId, object.body, { onlyIf: { etagDoesNotMatch: '*' }, httpMetadata: object.httpMetadata });
+            const copied = await putSizedStream(R2DataBase, newFileId, object.body, object.size, { onlyIf: { etagDoesNotMatch: '*' }, httpMetadata: object.httpMetadata });
             if (copied === null) throw new Error('Target object already exists');
             copiedR2 = true;
         }

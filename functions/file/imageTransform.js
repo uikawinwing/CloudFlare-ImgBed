@@ -1,3 +1,5 @@
+import { reserveTransform } from '../utils/storageBudget.js';
+
 const MAX_IMAGE_DIMENSION = 4096;
 const MAX_IMAGE_INPUT_BYTES = 20 * 1024 * 1024;
 const DISCOVER_THUMBNAIL_WIDTH = 720;
@@ -221,6 +223,9 @@ export async function transformImageResponse(context, response) {
     const fallbackResponse = imageTransform.fallback === 'original' ? response.clone() : null;
 
     try {
+        if (typeof context.env?.IMAGES?.input === 'function' && !context.transformReserved) {
+            await reserveTransform(context.env, context.permanentThumbnail);
+        }
         const transformed = await runImageTransform(
             context.env,
             response.body,

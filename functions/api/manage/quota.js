@@ -4,6 +4,7 @@
  * POST: 重新统计容量（触发索引重建）
  */
 
+import { storageBudgetStatus } from '../../utils/storageBudget.js';
 import { getIndexMeta, rebuildIndex } from '../../utils/indexManager.js';
 
 const corsHeaders = {
@@ -40,6 +41,7 @@ async function getQuotaStats(context) {
 
         return new Response(JSON.stringify({
             success: true,
+            storageBudget: await storageBudgetStatus(context.env),
             quotaStats: indexMeta.channelStats || {},
             totalSizeMB: indexMeta.totalSizeMB || 0,
             totalCount: indexMeta.totalCount || 0,

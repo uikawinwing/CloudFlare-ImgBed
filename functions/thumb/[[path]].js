@@ -1,4 +1,5 @@
 import { transformImageResponse } from '../file/imageTransform.js';
+import { BudgetError, reserveTransform } from '../utils/storageBudget.js';
 import { getDatabase } from '../utils/databaseAdapter.js';
 import { DiscordAPI } from '../utils/storage/discordAPI.js';
 import { fetchSecurityConfig } from '../utils/sysConfig.js';
@@ -97,7 +98,18 @@ export async function onRequest(context) {
         return permanentThumbnailHead(permanent, fileId, metadata, cacheControl);
     }
 
-    const response = await createThumbnailResponse(context, fileId, metadata, variantName, cacheControl);
+    // Don't fetch a full original when conversion is already blocked.
+    const transformReserved = variantName === 'portrait' && typeof env.IMAGES?.input === 'function';
+    if (transformReserved) {
+        try {
+            await reserveTransform(env);
+        } catch (error) {
+            if (!(error instanceof BudgetError)) throw error;
+            if (getPermanentThumbnail(metadata)) return thumbnailVersionRedirect(request.url, fileId, 'gallery', currentVersion, true);
+            return new Response(error.message, { status: 503, headers: noStoreHeaders() });
+        }
+    }
+    const response = await createThumbnailResponse(context, fileId, metadata, variantName, cacheControl, transformReserved);
     if (!response.ok || normalizeContentType(response.headers.get('Content-Type')) !== THUMBNAIL_CONTENT_TYPE) {
         return response;
     }
@@ -106,7 +118,7 @@ export async function onRequest(context) {
     return request.method === 'HEAD' ? headResponse(response) : response;
 }
 
-async function createThumbnailResponse(context, fileId, metadata, variantName, cacheControl) {
+async function createThumbnailResponse(context, fileId, metadata, variantName, cacheControl, transformReserved) {
     // Old R2 galleries have only 160/256/720px variants. Avoid a missing R2
     // variant lookup and do not use any stored 720px thumbnail as the source.
     const permanent = variantName === 'portrait' ? null : getPermanentThumbnail(metadata);
@@ -131,6 +143,7 @@ async function createThumbnailResponse(context, fileId, metadata, variantName, c
     if (!sourceIsPermanent || variantName !== 'gallery') {
         result = await transformImageResponse({
             env: context.env,
+            transformReserved,
             imageTransform: createThumbnailTransform(sourceMetadata, variantName),
         }, source);
     }

@@ -1,3 +1,4 @@
+import { putSizedStream } from './storageBudget.js';
 import { ALLOWED_UPLOAD_TYPES, canonicalExtensionForMediaType, matchesAllowedFileSignature, validateImageDimensions } from './fileSignature.js';
 import { MAX_UPLOAD_BYTES, USER_QUOTA_BYTES } from './auth/discordIdentity.js';
 import { validateCharInfoCharacterName } from './charInfoGallery.js';
@@ -299,7 +300,7 @@ export async function stageUploadOperationFile(options) {
         };
         try {
             const [stored] = await Promise.all([
-                bucket.put(attemptKey, fixed.readable, { httpMetadata: { contentType: entry.type } }), pump(),
+                putSizedStream(bucket, attemptKey, fixed.readable, entry.size, { httpMetadata: { contentType: entry.type } }), pump(),
             ]);
             const digest = [...new Uint8Array(await digestResult)].map(byte => byte.toString(16).padStart(2, '0')).join('');
             const headFile = new Blob([header.subarray(0, headerLength)], { type: entry.type });
@@ -322,7 +323,7 @@ export async function stageUploadOperationFile(options) {
             await state.persist();
             return progress(record);
         } catch (error) {
-            await bucket.delete(attemptKey).catch(() => {});
+            await Promise.allSettled([output.abort(error), hasher.abort(error), input.cancel(error), bucket.delete(attemptKey)]);
             throw error;
         }
     });

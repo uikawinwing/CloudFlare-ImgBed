@@ -143,7 +143,7 @@ export async function ensurePermanentThumbnail(context, fileId, metadata = {}, s
         const prefix = `thumbnails/${crypto.randomUUID()}`;
         for (const name of Object.keys(THUMBNAIL_VARIANTS)) {
             const imageTransform = createThumbnailTransform(metadata, name);
-            const transformed = await transformImageResponse({ env: context.env, imageTransform }, new Response(source.stream(), {
+            const transformed = await transformImageResponse({ env: context.env, imageTransform, permanentThumbnail: true }, new Response(source.stream(), {
                 headers: { 'Content-Type': sourceType, 'Content-Length': String(source.size) },
             }));
             if (!transformed.ok || !transformed.body || normalizeContentType(transformed.headers.get('Content-Type')) !== THUMBNAIL_CONTENT_TYPE) {

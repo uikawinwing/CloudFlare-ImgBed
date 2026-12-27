@@ -66,6 +66,7 @@
 
 - 数据库入口是 `functions/utils/databaseAdapter.js`。身份、文件归属和图库以 D1 为准；配置通过现有适配器读取，保留既有 KV／D1 数据路径，不自行复制或迁移数据。
 - 文件存储、私有缩略图存储和 Images 绑定有不同职责。不要把私有文件或缩略图桶改成公开来绕过访问问题。
+- Worker 路由使用 `functions/utils/storageBudget.js` 包装三个 R2 绑定。新增存储调用须在调用前预留额度，流式写入只使用服务端固定长度或 R2 对象大小。Images 转换同时检查按需或永久缩略图预算。新增绑定、入口或公开域名前核对 [费用保护边界](docs/storage-budget.md)。
 - `CHARINFO_UPLOAD_STAGING` 是独立的私有原始文件暂存绑定，不复用文件或缩略图桶，不开启公开域名／r2.dev。staging 发布要求 `STAGING_CHARINFO_UPLOAD_STAGING_BUCKET_NAME`；配置临时对象生命周期，不自动删除正式文件或恢复账本。新资源需明确授权后创建，不能将缺少绑定时的本地测试当作线上上传可用。
 - 管理接口权限沿用 `functions/api/manage/_middleware.js` 与共享认证逻辑；写接口同时遵循现有跨站请求校验。
 - Discord 登录需要运行时同时存在 `DISCORD_CLIENT_ID` 和 `DISCORD_CLIENT_SECRET`，并使用正确的 `DISCORD_CALLBACK_URL`。缺少前两者会返回 `Discord OAuth is not configured`。

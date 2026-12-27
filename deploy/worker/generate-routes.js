@@ -230,6 +230,7 @@ const output = `/**
 
 // ==================== 自动生成的导入 ====================
 
+import { protectStorage, BudgetError } from '${toImportPath(join(FUNCTIONS_DIR, 'utils/storageBudget.js'))}';
 ${imports}
 
 // ==================== 自动生成的路由表 ====================
@@ -464,7 +465,7 @@ export default {
 
         const context = {
             request,
-            env,
+            env: protectStorage(env, env.IMGBED_RUNTIME_SCOPE),
             params,
             functionPath: route.path.endsWith('/') && route.path !== '/'
                 ? route.path.slice(0, -1)
@@ -475,7 +476,14 @@ export default {
             data: {},
         };
 
-        const executeRoute = () => executeChain(middlewares, handler, context);
+        const executeRoute = async () => {
+            try {
+                return await executeChain(middlewares, handler, context);
+            } catch (error) {
+                if (!(error instanceof BudgetError)) throw error;
+                return new Response(error.message, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+            }
+        };
         const routeHandlesRevalidation = pathname.startsWith('/file/')
             || pathname.startsWith('/thumb/')
             || pathname.startsWith('/api/public/gallery/')
