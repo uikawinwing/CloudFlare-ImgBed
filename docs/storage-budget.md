@@ -1,5 +1,13 @@
 # ImgBed 存储费用保护
 
+## 测试站的公开图片备份
+
+只有测试站新版「Catbox 批量外链」在告知公开用途后发送 `X-Catbox-Backup: r2`。主图得到 Catbox 确认后，Worker 将已压缩的 WebP 和可选缩略图写入单独的 `PUBLIC_MEDIA`。每次写入共享 staging 的写入次数和字节预算。主图上传结果不明确时不自动重传。备份失败仍可导出成功的 Catbox 链接，界面会说明缺少哪份备份。
+
+部署变量 `STAGING_PUBLIC_MEDIA_BUCKET_NAME` 必须是 `imgbed-staging-public-media`。只为该桶绑定 `cdn-staging.uika.cc.cd`。不要将个人图库、私有缩略图或上传暂存绑定到这个域名。公开链接任何人都能读取，清空浏览器列表不会删除远端副本。需要撤回 R2 副本时，按导出的 sources 和 backupThumbnail 核对并删除对应对象，再按网址清除 CDN 缓存。此操作不影响 Catbox。
+
+CDN 直接读取不经过 Worker，未命中缓存的读取计入账号 R2 用量，不受下表的 Get、Head 限制。正式站未开启此上传流程。
+
 Worker 在发起 R2 操作前通过 D1 的 `other_data` 原子预留额度。生产入口默认使用 production，测试入口固定使用 staging。无需新建表。读取从缓存返回时不访问桶，不消耗 R2 预留。删除对象和中止分片不受写入上限阻拦。
 
 | 项目 | 正式站 | 测试站 | 恢复时间 |

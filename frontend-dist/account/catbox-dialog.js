@@ -1,4 +1,4 @@
-import { uploadCatbox, validResult } from './catbox-client.js';
+import { uploadCatbox, validResult, linkRecord } from './catbox-client.js';
 
 let dialog;
 export function openCatbox(userId) {
@@ -12,19 +12,19 @@ export function openCatbox(userId) {
   dialog.className = 'catbox-dialog';
   dialog.setAttribute('aria-labelledby','catbox-title');
   dialog.innerHTML = `<header><h2 id="catbox-title">Catbox 批量外链</h2><button type="button" class="button" data-close>关闭</button></header>
-    <p>本机转成 WebP（质量 90%，长边最多 1920 像素），大图另存一张 320 像素的备用小图到 Catbox。缩略图优先使用 wsrv.nl。</p>
-    <p class="catbox-warning">匿名上传到 Catbox，任何拿到链接的人都能查看。本站无法撤回图片，也不会将它加入「我的文件」。</p>
+    <p>本机转成 WebP（质量 90%，长边最多 1920 像素），大图另生成 320 像素的缩略图。上传后选「复制给 CharInfo」可保留主备链接。</p>
+    <p class="catbox-warning">图片和缩略图将匿名上传到 Catbox，并在本站 R2 公开备份。任何拿到链接的人都能查看。请勿上传私密图片。本站无法撤回 Catbox 图片，上传结果不会加入「我的文件」。</p>
     <div class="catbox-pick"><input hidden type="file" multiple accept="image/png,image/jpeg,image/webp">
       <button class="button" data-pick>选择图片</button><span>或拖到这里 · 静态 PNG、JPEG、WebP<br>每次最多 40 张，单张 20 MiB，每人每天 100 张（UTC）</span></div>
     <div class="catbox-actions"><button class="button primary" data-start>上传到 Catbox</button><button class="button" data-stop>停止后续上传</button>
       <button class="button" data-copy="url">复制全部直链</button><button class="button" data-copy="thumbnail">复制缩略图链接</button>
-      <button class="button" data-save>导出 JSON</button><button class="button" data-clear>清空列表</button></div>
-    <p role="status"></p><ol></ol><small>链接仅保留在当前标签页，关闭前请复制或导出。清空列表不会删除 Catbox 图片。</small>`;
+      <button class="button primary" data-charinfo>复制给 CharInfo</button><button class="button" data-save>导出 JSON</button><button class="button" data-clear>清空列表</button></div>
+    <p role="status"></p><ol></ol><small>链接仅保留在当前标签页，关闭前请复制或导出。清空列表不会删除 Catbox 图片或 R2 备份。</small>`;
   document.body.append(dialog);
   const find = selector => dialog.querySelector(selector);
   const status = find('[role=status]');
   const input = find('input');
-  const results = () => items.filter(validResult).map(({name,url,thumbnail,fallback,previewFailed,bytes}) => ({name,url,thumbnail,fallback,previewFailed,bytes}));
+  const results = () => items.filter(validResult).map(linkRecord);
   function refresh() {
     const done = results();
     const pending = items.filter(item => !item.url);
@@ -35,7 +35,7 @@ export function openCatbox(userId) {
     find('[data-start]').hidden = !!controller || !pending.length;
     find('[data-start]').textContent = pending.some(item => item.failed) ? `重试未成功的 ${pending.length} 张` : `上传 ${pending.length} 张到 Catbox`;
     find('[data-clear]').hidden = !!controller || !items.length;
-    dialog.querySelectorAll('[data-copy],[data-save]').forEach(button => button.hidden = !done.length);
+    dialog.querySelectorAll('[data-copy],[data-save],[data-charinfo]').forEach(button => button.hidden = !done.length);
     status.textContent = items.length ? `已获取 ${done.length} / ${items.length} 个链接${controller ? ' · 处理中' : pending.some(item => item.failed) ? ' · 重试可能产生重复上传' : ''}` : '';
     try { sessionStorage.setItem(key,JSON.stringify(done)); }
     catch { status.textContent += ' 当前浏览器无法暂存链接，请及时复制。'; }
@@ -49,14 +49,15 @@ export function openCatbox(userId) {
       preview.alt = '';
       preview.loading = 'lazy';
       preview.referrerPolicy = 'no-referrer';
-      preview.onerror = () => { preview.onerror = null; preview.src = item.fallback || item.url; };
+      preview.onerror = () => { preview.onerror = null; preview.src = item.backupThumbnail || item.fallback || item.url; };
       preview.src = item.thumbnail;
       const link = document.createElement('a');
       link.href = link.textContent = item.url;
       link.target = '_blank';
       link.rel = 'noreferrer';
       item.row.querySelector('div').append(link);
-      item.row.querySelector('small').textContent = `${Math.ceil(item.bytes/1024)} KiB${item.previewFailed ? " · 备用小图上传失败" : ""}`;
+      const backup = !item.sources?.[1] ? '无 R2 备份' : item.backupFailed ? 'R2 仅备份了大图' : 'R2 已备份';
+      item.row.querySelector('small').textContent = `${Math.ceil(item.bytes/1024)} KiB · ${backup}${item.previewFailed ? ' · Catbox 小图上传失败' : ''}`;
       const copy = document.createElement('button');
       copy.className = 'button';
       copy.textContent = '复制直链';
@@ -98,10 +99,10 @@ export function openCatbox(userId) {
     }
     refresh();
   }
-  async function copyLinks(links) {
+  async function copyLinks(links, message) {
     try {
       await navigator.clipboard.writeText(links.join('\n'));
-      status.textContent = `已复制 ${links.length} 个链接`;
+      status.textContent = message || `已复制 ${links.length} 个链接`;
     } catch { status.textContent = '无法访问剪贴板，请导出 JSON 保存链接。'; }
   }
   dialog.oncancel = event => {
@@ -130,6 +131,10 @@ export function openCatbox(userId) {
   };
   find('[data-stop]').onclick = () => { controller?.abort(); status.textContent = '正在等待已发出的请求完成…'; };
   find('[data-clear]').onclick = () => { items = []; find('ol').replaceChildren(); refresh(); };
+  find('[data-charinfo]').onclick = () => {
+    const done = results();
+    return copyLinks([JSON.stringify(done)],`已复制 ${done.length} 张图片的 CharInfo 资料`);
+  };
   dialog.querySelectorAll('[data-copy]').forEach(button => button.onclick = () => copyLinks(results().map(item => item[button.dataset.copy])));
   find('[data-save]').onclick = () => {
     const a = document.createElement('a');

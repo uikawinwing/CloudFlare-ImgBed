@@ -10,7 +10,7 @@ function fixture() {
     const multipart = { uploadId: 'test', key: 'file', uploadPart: () => calls.push('part'), complete: () => calls.push('complete'), abort: () => calls.push('abort') };
     const bucket = { get: () => calls.push('get'), head: () => calls.push('head'), put: () => calls.push('put'), delete: () => calls.push('delete'),
         createMultipartUpload: () => multipart, resumeMultipartUpload: () => multipart };
-    const raw = { img_d1: db, THUMBNAILS: bucket, img_r2: bucket, CHARINFO_UPLOAD_STAGING: bucket };
+    const raw = { img_d1: db, THUMBNAILS: bucket, img_r2: bucket, CHARINFO_UPLOAD_STAGING: bucket, PUBLIC_MEDIA: bucket };
     const env = protectStorage(raw, 'staging');
     function seed(kind, count, bytes = 0, period = new Date().toISOString().slice(0, kind === 'transforms' ? 7 : 10)) {
         db.db.prepare('INSERT OR REPLACE INTO other_data(key,value) VALUES (?,?)').run('imgbed.budget.v1:staging:' + kind, JSON.stringify({ period, count, bytes }));
@@ -37,6 +37,7 @@ describe('Worker storage cost guard', () => {
             protectStorage(raw, 'staging').img_r2.put('z', new Uint8Array(3))]);
         assert.equal(jobs.filter(x => x.status === 'fulfilled').length, 1);
         await assert.rejects(putSizedStream(env.CHARINFO_UPLOAD_STAGING, 's', null, 4), BudgetError);
+        await assert.rejects(env.PUBLIC_MEDIA.put('public.webp', new Uint8Array(4)), BudgetError);
         await assert.rejects(env.img_r2.createMultipartUpload('x'), BudgetError);
         const upload = env.img_r2.resumeMultipartUpload('x', 'test');
         await assert.rejects(upload.uploadPart(1, new ArrayBuffer(10)), BudgetError);

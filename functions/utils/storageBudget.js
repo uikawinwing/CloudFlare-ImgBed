@@ -108,7 +108,7 @@ function protectBucket(bucket, state) {
 export function protectStorage(env, scope = 'production') {
     const state = { db: env.img_d1, scope };
     const guarded = { ...env, [budget]: state };
-    for (const name of ['img_r2', 'THUMBNAILS', 'CHARINFO_UPLOAD_STAGING']) {
+    for (const name of ['img_r2', 'THUMBNAILS', 'CHARINFO_UPLOAD_STAGING', 'PUBLIC_MEDIA']) {
         if (env[name]) guarded[name] = protectBucket(env[name], state);
     }
     return guarded;

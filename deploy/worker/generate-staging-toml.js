@@ -18,6 +18,11 @@ const kvNamespaceId = requiredEnv('STAGING_KV_NAMESPACE_ID');
 const r2BucketName = requiredEnv('STAGING_R2_BUCKET_NAME');
 const thumbnailsBucketName = requiredEnv('STAGING_THUMBNAILS_R2_BUCKET_NAME');
 const uploadStagingBucketName = requiredEnv('STAGING_CHARINFO_UPLOAD_STAGING_BUCKET_NAME');
+const publicBucket = requiredEnv('STAGING_PUBLIC_MEDIA_BUCKET_NAME');
+if (publicBucket !== 'imgbed-staging-public-media' ||
+    [r2BucketName, thumbnailsBucketName, uploadStagingBucketName].includes(publicBucket)) {
+    throw new Error('Staging public media requires its dedicated staging bucket.');
+}
 const customDomain = normalizeCustomDomain(env.STAGING_WORKER_CUSTOM_DOMAIN);
 
 let toml = `name = "${workerName}"
@@ -80,6 +85,11 @@ remote = true
 binding = "CHARINFO_UPLOAD_STAGING"
 bucket_name = "${uploadStagingBucketName}"
 remote = true
+
+[[r2_buckets]]
+binding = "PUBLIC_MEDIA"
+bucket_name = "${publicBucket}"
+remote = true
 `;
 
 const workerVars = {};
@@ -108,6 +118,7 @@ if (env.STAGING_QA_KEY_SHA256) {
     workerVars.STAGING_QA_KEY_SHA256 = env.STAGING_QA_KEY_SHA256;
 }
 
+workerVars.PUBLIC_MEDIA_ORIGIN = 'https://cdn-staging.uika.cc.cd';
 const workerVarEntries = Object.entries(workerVars);
 if (workerVarEntries.length > 0) {
     toml += '\n[vars]\n';

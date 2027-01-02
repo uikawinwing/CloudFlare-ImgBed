@@ -84,12 +84,38 @@ async function sendImage(image) {
     }
 }
 
-// Only upload a backup after the main file succeeded. A failed backup should
-// never discard a usable direct link or trigger another main upload.
-async function sendPair({ main, preview }) {
+// Only the public uploader supplies these validated WebP slices. No private
+// bucket, original file name or user identifier enters the mirror.
+async function mirror(env, image) {
+    if (!env.PUBLIC_MEDIA || !env.PUBLIC_MEDIA_ORIGIN) throw Error('Missing public media binding');
+    const key = crypto.randomUUID() + '.webp';
+    await env.PUBLIC_MEDIA.put(key, image, {
+        httpMetadata: { contentType:'image/webp', cacheControl:'public, max-age=86400, immutable' },
+    });
+    return env.PUBLIC_MEDIA_ORIGIN + '/' + key;
+}
+
+async function backupPair(env, main, preview, result) {
+    try {
+        const original = await mirror(env,main);
+        result.sources.push(original);
+        // A failed preview must not discard the high-resolution backup.
+        result.backupThumbnail = original;
+        if (preview) result.backupThumbnail = await mirror(env,preview);
+    } catch {
+        result.backupFailed = true;
+    }
+}
+
+// Never retry an ambiguous primary upload. Only mirror Catbox-confirmed files.
+async function sendPair({ main, preview }, publicEnv) {
     const result = await sendImage(main);
     if (!result.url) return result;
-    const backup = preview ? await sendImage(preview) : result;
+    result.sources = [result.url];
+    const [backup] = await Promise.all([
+        preview ? sendImage(preview) : result,
+        publicEnv && backupPair(publicEnv,main,preview,result),
+    ]);
     if (!backup.url) result.previewFailed = true;
     result.fallback = backup.url || result.url;
     result.thumbnail += '&default=' + encodeURIComponent(result.fallback);
@@ -124,9 +150,11 @@ export async function onRequestPost({ request, env }) {
     } catch {
         return fail(503,'暂时无法核对额度，已暂停上传');
     }
+    // Older tabs only disclosed Catbox uploads, so they stay Catbox-only.
+    const publicEnv = request.headers.get('X-Catbox-Backup') === 'r2' ? env : null;
     const results = [];
     for (let i = 0; i < pairs.length; i += 2) {
-        results.push(...await Promise.all(pairs.slice(i,i+2).map(sendPair)));
+        results.push(...await Promise.all(pairs.slice(i,i+2).map(pair => sendPair(pair,publicEnv))));
     }
     return Response.json({ results },{ headers:{ 'Cache-Control':'no-store' } });
 }

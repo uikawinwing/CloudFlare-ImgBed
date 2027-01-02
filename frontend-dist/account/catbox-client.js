@@ -66,10 +66,24 @@ async function compress(file) {
 
 export function validResult(item) {
   const catbox = /^https:\/\/files\.catbox\.moe\/[a-z0-9]+\.webp$/i;
+  const cdn = /^https:\/\/cdn(?:-staging)?\.uika\.cc\.cd\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.webp$/;
+  if (item?.sources !== undefined) {
+    const sources = item.sources;
+    if (!Array.isArray(sources) || sources[0] !== item.url || sources.length > 2) return false;
+    if (sources.length === 2 && (typeof sources[1] !== 'string' || !cdn.test(sources[1]))) return false;
+  }
+  if (item?.backupThumbnail !== undefined && (!item.sources?.[1] ||
+      typeof item.backupThumbnail !== 'string' || !cdn.test(item.backupThumbnail))) return false;
   if (item?.fallback && !catbox.test(item.fallback)) return false;
   const suffix = item?.fallback ? '&default=' + encodeURIComponent(item.fallback) : '';
   return typeof item?.url === 'string' && catbox.test(item.url)
     && item.thumbnail === `https://wsrv.nl/?url=${item.url.slice(8)}&w=320&output=webp&q=85` + suffix;
+}
+
+// Also handles old session records which predate the sources array.
+export function linkRecord({name,url,thumbnail,fallback,previewFailed,bytes,sources,backupThumbnail,backupFailed}) {
+  const title = String(name || '').replace(/\.(?:png|jpe?g|webp)$/i,'');
+  return {name,title,url,sources:sources || [url],thumbnail,backupThumbnail,fallback,previewFailed,backupFailed,bytes};
 }
 
 export async function uploadCatbox(items, signal, update) {
@@ -79,7 +93,7 @@ export async function uploadCatbox(items, signal, update) {
     batch.forEach(({item}) => update(item,'上传中'));
     try {
       const response = await fetch('/api/user/catbox', {
-        method:'POST', headers:{'X-Catbox-Frames':batch.map(entry => entry.frames.length).join('')},
+        method:'POST', headers:{'X-Catbox-Frames':batch.map(entry => entry.frames.length).join(''),'X-Catbox-Backup':'r2'},
         body:new Blob(batch.flatMap(entry => entry.frames),{type:'application/octet-stream'}),
         redirect:'error', signal:AbortSignal.timeout(65000),
       });
@@ -92,7 +106,7 @@ export async function uploadCatbox(items, signal, update) {
         batch.forEach(({item},i) => {
           const result = data.results[i];
           if (validResult(result)) {
-            Object.assign(item,{url:result.url,thumbnail:result.thumbnail,fallback:result.fallback,previewFailed:result.previewFailed,bytes:result.bytes});
+            Object.assign(item,linkRecord({...result,name:item.name}));
             update(item,'已上传');
           } else update(item,result?.error || '未收到有效链接',true);
         });

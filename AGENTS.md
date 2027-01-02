@@ -74,6 +74,8 @@
 - Discord 已配置时，旧 `login`／`adminLogin` 不再签发会话，认证与 `sessionCheck` 都不得接受没有 Discord 身份的旧会话。API Token 仍按权限用于管理接口，不能替代新版上传所需的 Discord 身份；不要重新引入空账号密码直接获取管理员会话的行为。
 - 不输出、提交或写入页面任何密钥、会话 Cookie、令牌或数据库内容。排查配置时只检查名称、类型和是否存在。
 
+- 测试站 Catbox 批量外链使用独立公开桶 `PUBLIC_MEDIA`，由 `STAGING_PUBLIC_MEDIA_BUCKET_NAME` 指定。只备份已告知公开用途且经 Catbox 确认的 WebP，写入须经过 storageBudget。不得复用私有桶或在测试站写入正式 CDN。见 `docs/storage-budget.md`。
+
 ## 开始工作与实现流程
 
 1. 检查 `git status --short`、当前分支、近期提交，区分已提交版本、本地待发布改动与临时文件；不要只看自己这一轮编辑了哪些文件。
