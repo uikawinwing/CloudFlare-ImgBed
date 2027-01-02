@@ -13,7 +13,7 @@ export function openCatbox(userId) {
   dialog.setAttribute('aria-labelledby','catbox-title');
   dialog.innerHTML = `<header><h2 id="catbox-title">Catbox 批量外链</h2><button type="button" class="button" data-close>关闭</button></header>
     <p>本机转成 WebP（质量 90%，长边最多 1920 像素），大图另生成 320 像素的缩略图。上传后选「复制给 CharInfo」可保留主备链接。</p>
-    <p class="catbox-warning">图片和缩略图将匿名上传到 Catbox，并在本站 R2 公开备份。任何拿到链接的人都能查看。请勿上传私密图片。本站无法撤回 Catbox 图片，上传结果不会加入「我的文件」。</p>
+    <p class="catbox-warning">图片和缩略图将匿名上传到 Catbox，并在本站 R2 公开备份。Catbox 超时或服务故障时只返回 R2 链接。任何拿到链接的人都能查看。请勿上传私密图片。本站无法撤回 Catbox 图片，上传结果不会加入「我的文件」。</p>
     <div class="catbox-pick"><input hidden type="file" multiple accept="image/png,image/jpeg,image/webp">
       <button class="button" data-pick>选择图片</button><span>或拖到这里 · 静态 PNG、JPEG、WebP<br>每次最多 40 张，单张 20 MiB，每人每天 100 张（UTC）</span></div>
     <div class="catbox-actions"><button class="button primary" data-start>上传到 Catbox</button><button class="button" data-stop>停止后续上传</button>
@@ -56,7 +56,9 @@ export function openCatbox(userId) {
       link.target = '_blank';
       link.rel = 'noreferrer';
       item.row.querySelector('div').append(link);
-      const backup = !item.sources?.[1] ? '无 R2 备份' : item.backupFailed ? 'R2 仅备份了大图' : 'R2 已备份';
+      const backup = item.primaryFailed
+        ? '仅 R2 · Catbox 未确认，请勿重复上传' + (item.backupFailed ? ' · 小图未保存' : '')
+        : !item.sources?.[1] ? '无 R2 备份' : item.backupFailed ? 'R2 仅备份了大图' : 'R2 已备份';
       item.row.querySelector('small').textContent = `${Math.ceil(item.bytes/1024)} KiB · ${backup}${item.previewFailed ? ' · Catbox 小图上传失败' : ''}`;
       const copy = document.createElement('button');
       copy.className = 'button';

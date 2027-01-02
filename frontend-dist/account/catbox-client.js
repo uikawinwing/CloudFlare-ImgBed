@@ -67,6 +67,11 @@ async function compress(file) {
 export function validResult(item) {
   const catbox = /^https:\/\/files\.catbox\.moe\/[a-z0-9]+\.webp$/i;
   const cdn = /^https:\/\/cdn(?:-staging)?\.uika\.cc\.cd\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.webp$/;
+  if (item?.primaryFailed === true) {
+    return typeof item.url === 'string' && cdn.test(item.url) &&
+      Array.isArray(item.sources) && item.sources.length === 1 && item.sources[0] === item.url &&
+      typeof item.thumbnail === 'string' && cdn.test(item.thumbnail) && item.thumbnail === item.backupThumbnail;
+  }
   if (item?.sources !== undefined) {
     const sources = item.sources;
     if (!Array.isArray(sources) || sources[0] !== item.url || sources.length > 2) return false;
@@ -81,9 +86,9 @@ export function validResult(item) {
 }
 
 // Also handles old session records which predate the sources array.
-export function linkRecord({name,url,thumbnail,fallback,previewFailed,bytes,sources,backupThumbnail,backupFailed}) {
+export function linkRecord({name,url,thumbnail,fallback,previewFailed,bytes,sources,backupThumbnail,backupFailed,primaryFailed}) {
   const title = String(name || '').replace(/\.(?:png|jpe?g|webp)$/i,'');
-  return {name,title,url,sources:sources || [url],thumbnail,backupThumbnail,fallback,previewFailed,backupFailed,bytes};
+  return {name,title,url,sources:sources || [url],thumbnail,backupThumbnail,fallback,previewFailed,backupFailed,bytes,primaryFailed};
 }
 
 export async function uploadCatbox(items, signal, update) {

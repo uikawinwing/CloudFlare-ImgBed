@@ -69,7 +69,7 @@ async function sendImage(image) {
         });
         if (!res.ok) {
             await res.body?.cancel();
-            return { error:`Catbox 拒绝上传（HTTP ${res.status}）` };
+            return { error:`Catbox 拒绝上传（HTTP ${res.status}）`, unavailable:res.status >= 500 };
         }
         let url = '';
         for await (const chunk of res.body) {
@@ -80,7 +80,7 @@ async function sendImage(image) {
         if (!/^https:\/\/files\.catbox\.moe\/[a-z0-9]+\.webp$/i.test(url)) return { error:'Catbox 未返回有效链接' };
         return { url, thumbnail:`https://wsrv.nl/?url=${url.slice(8)}&w=320&output=webp&q=85`, bytes:image.byteLength };
     } catch {
-        return { error:'未收到 Catbox 确认，图片可能已上传' };
+        return { error:'未收到 Catbox 确认，图片可能已上传', unavailable:true };
     }
 }
 
@@ -107,9 +107,16 @@ async function backupPair(env, main, preview, result) {
     }
 }
 
-// Never retry an ambiguous primary upload. Only mirror Catbox-confirmed files.
+// A timeout can mean the primary already exists. Never retry it or invent a
+// Catbox URL. Explicit rejections and malformed replies are not outages.
 async function sendPair({ main, preview }, publicEnv) {
     const result = await sendImage(main);
+    if (result.unavailable && publicEnv) {
+        const copy = { primaryFailed:true, sources:[], bytes:main.byteLength };
+        await backupPair(publicEnv,main,preview,copy);
+        if (!copy.sources.length) return { error:result.error + '，R2 也未保存' };
+        return { ...copy, url:copy.sources[0], thumbnail:copy.backupThumbnail };
+    }
     if (!result.url) return result;
     result.sources = [result.url];
     const [backup] = await Promise.all([

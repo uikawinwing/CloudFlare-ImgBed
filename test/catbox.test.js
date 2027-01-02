@@ -48,7 +48,25 @@ describe('staging Catbox batches', () => {
         assert.equal(db.db.prepare('SELECT COUNT(*) AS n FROM files').get().n,0);
         assert.equal(writes.length,0);
     });
-    it('mirrors only confirmed public files, keeping thumbnails and both original links in exports',async () => {
+    it('keeps a usable R2-only export during a Catbox outage without retrying or republishing old clients', async () => {
+        let attempts = 0;
+        globalThis.fetch = async () => { attempts++; throw Error('timeout'); };
+        const [old] = (await (await post()).json()).results;
+        assert.ok(old.error);
+        assert.equal(writes.length,0);
+        const [saved] = (await (await post(Buffer.concat([image,image]),{...backup,'X-Catbox-Frames':'2'})).json()).results;
+        assert.equal(attempts,2);
+        assert.equal(writes.length,2);
+        assert.equal(saved.primaryFailed,true);
+        assert.deepEqual(saved.sources,[cdn+'/'+writes[0].key]);
+        assert.equal(saved.thumbnail,cdn+'/'+writes[1].key);
+        assert.ok(validResult(linkRecord(saved)));
+        assert.ok(!validResult({...saved,url:link,sources:[link]}));
+        env.PUBLIC_MEDIA.put = async () => { throw Error('quota'); };
+        const [failed] = (await (await post(image,backup)).json()).results;
+        assert.ok(failed.error && !failed.url);
+    });
+    it('mirrors confirmed public files, keeping thumbnails and both original links in exports',async () => {
         const preview = Buffer.from(image);
         preview.writeUInt16LE(2,26);
         const body = Buffer.concat([image,preview]);
